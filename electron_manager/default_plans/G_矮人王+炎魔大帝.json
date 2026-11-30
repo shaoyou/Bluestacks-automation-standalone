@@ -107,8 +107,8 @@
 },
         {
           "type": "wait",
-          "seconds": 2,
-          "remark": "等待2秒"
+          "seconds":3,
+          "remark": "等待3秒"
         },
 {
   "type": "click",

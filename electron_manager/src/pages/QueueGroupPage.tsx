@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { CircleStop, CopyPlus, Download, GripVertical, Layers, ListStart, Pencil, PencilLine, Pin, Play, Plus, RefreshCw, Save, Trash2, X } from "lucide-react";
+import { CircleStop, CopyPlus, Download, GripVertical, Layers, ListStart, Pencil, PencilLine, Pin, Play, Plus, RefreshCw, Save, Trash2, X, Zap } from "lucide-react";
 import { PageHeading, PromptDialog, Toggle } from "../components/layout";
+import { FreeQueueDialog } from "../components/FreeQueueDialog";
 import type { QueueGroup, QueueGroupItem, QueueItemResult, QueueItemStatus, QueueRunSnapshot } from "../types";
 import type { SharedProps } from "../app/shared";
 
@@ -127,6 +128,7 @@ export function QueueGroupPage(props: SharedProps) {
   const [renameTarget, setRenameTarget] = useState<QueueGroup | null>(null);
   const [cyclePrompt, setCyclePrompt] = useState<{ group: QueueGroup; device: string; notDue: QueueGroupItem[]; baseSkipPlans: string[] } | null>(null);
   const [segmentPrompt, setSegmentPrompt] = useState<{ group: QueueGroup; plans: QueueGroupItem[]; selectedPlan: string } | null>(null);
+  const [freeDialog, setFreeDialog] = useState<{ group: QueueGroup | null } | null>(null);
 
   useEffect(() => {
     setGroupDevices((current) => {
@@ -340,6 +342,33 @@ export function QueueGroupPage(props: SharedProps) {
     void startGroup(group, selectedPlan);
   };
 
+  const startFreeQueue = async (items: QueueGroupItem[], device: string, parentGroup: QueueGroup | null) => {
+    let tempId = "";
+    const stamp = new Date().toLocaleTimeString("zh-CN", { hour12: false });
+    try {
+      const group = await window.bsManager.queueGroupsSave({
+        id: "",
+        name: parentGroup ? `「${parentGroup.name}」临时子队列 ${stamp}` : `临时计划 ${stamp}`,
+        items,
+        onError: "continue",
+        repeat: false,
+        pinned: false,
+        temporary: true,
+      });
+      tempId = group.id;
+      window.localStorage.setItem("queue-device", device);
+      await window.bsManager.queueStart(group.id, device, []);
+      await refresh();
+      props.setNotice(parentGroup ? `「${parentGroup.name}」临时子队列已启动，执行结束后会自动清空` : "临时计划已启动，执行结束后会自动清空");
+      return null;
+    } catch (error) {
+      if (tempId) {
+        try { await window.bsManager.queueGroupsDelete(tempId); } catch { /* already gone */ }
+      }
+      return `启动失败: ${String(error)}`;
+    }
+  };
+
   const stopGroup = async (group: QueueGroup) => {
     try {
       await window.bsManager.queueStop(group.id);
@@ -426,6 +455,7 @@ export function QueueGroupPage(props: SharedProps) {
     <PageHeading title="计划组" detail="把多个脚本组成串行队列：按顺序自动执行，可调整顺序、限制每项时长；多个计划组可同时运行（受授权并发数限制），每组单独选择设备。">
       <button className="button secondary" onClick={() => void props.refreshDevices()}><RefreshCw size={16} />刷新设备</button>
       <button className="button primary" onClick={() => openEditor(null)}><Plus size={16} />新建计划组</button>
+      <button className="button secondary" onClick={() => setFreeDialog({ group: null })}><Zap size={16} />临时计划</button>
     </PageHeading>
     <section className="device-strip panel">
       <Layers size={18} />
@@ -559,6 +589,7 @@ export function QueueGroupPage(props: SharedProps) {
               ? <button className="button danger" onClick={() => void stopGroup(group)}><CircleStop size={15} />停止</button>
               : <button className="button primary" disabled={group.items.length === 0} onClick={() => void startGroup(group)}><Play size={15} />启动</button>}
             {!running && <button className="button secondary" title="分段启动（选择起始计划）" aria-label={`分段启动 ${group.name}`} disabled={group.items.filter((item) => item.enabled !== false).length < 2} onClick={() => openSegmentPrompt(group)}><ListStart size={15} />分段启动</button>}
+            {!running && <button className="button secondary" title="自由启动（从当前计划组选择脚本组成临时子队列）" aria-label={`自由启动 ${group.name}`} disabled={group.items.length === 0} onClick={() => setFreeDialog({ group })}><Zap size={15} />自由启动</button>}
             <button className="button secondary" onClick={() => openEditor(group)}><Pencil size={15} />编辑</button>
             <button className={`icon-button ${group.pinned ? "queue-pin-active" : ""}`} title={group.pinned ? "取消置顶" : "置顶"} aria-label={`${group.pinned ? "取消置顶" : "置顶"} ${group.name}`} onClick={() => void togglePin(group)}><Pin size={15} fill={group.pinned ? "currentColor" : "none"} /></button>
             <button className="icon-button" title="复制计划组" aria-label={`复制 ${group.name}`} onClick={() => void duplicateGroup(group)}><CopyPlus size={15} /></button>
@@ -606,5 +637,15 @@ export function QueueGroupPage(props: SharedProps) {
       </section>
     </div>}
     {renameTarget && <PromptDialog title="计划组改名" defaultValue={renameTarget.name} confirmLabel="保存" onConfirm={(value) => void renameGroup(renameTarget, value)} onClose={() => setRenameTarget(null)} />}
+    {freeDialog && <FreeQueueDialog
+      title={freeDialog.group ? `自由启动 · ${freeDialog.group.name}` : "临时计划"}
+      description={freeDialog.group ? "拖动当前计划组里的脚本组成临时子队列，执行结束后自动清空" : "拖动脚本组成全局临时计划，执行结束后自动清空"}
+      plans={freeDialog.group ? freeDialog.group.items.map((item) => item.plan) : props.plans}
+      planMeta={planMeta}
+      devices={props.devices}
+      defaultDevice={freeDialog.group ? (groupDevices[freeDialog.group.id] ?? "") : (window.localStorage.getItem("queue-device") ?? props.devices[0] ?? "")}
+      onClose={() => setFreeDialog(null)}
+      onStart={(items, device) => startFreeQueue(items, device, freeDialog.group)}
+    />}
   </div>;
 }

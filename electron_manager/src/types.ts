@@ -85,6 +85,7 @@ export type QueueGroup = {
   onError: "continue" | "stop";
   repeat: boolean;
   pinned?: boolean;
+  temporary?: boolean;
   createdAt?: string;
   updatedAt?: string;
   lastRunAt?: string;

@@ -713,7 +713,7 @@ const APP_VERSION_MARKER_FILE = "last-app-version.json";
 // runtime copy, which left deleted/renamed legacy scripts behind. Starting with
 // this version, upgrading from an older build replaces the plan library with
 // the bundled set once; plans created after the upgrade are kept as usual.
-const PLAN_LIBRARY_RESET_VERSION = "1.2.49";
+const PLAN_LIBRARY_RESET_VERSION = "1.2.51";
 
 function appVersionMarkerPath(): string {
   return path.join(app.getPath("userData"), APP_VERSION_MARKER_FILE);
@@ -1252,6 +1252,7 @@ type QueueGroup = {
   onError: "continue" | "stop";
   repeat: boolean;
   pinned?: boolean;
+  temporary?: boolean;
   createdAt?: string;
   updatedAt?: string;
   lastRunAt?: string;
@@ -1272,6 +1273,7 @@ type QueueRun = {
   results: Array<{ plan: string; status: "pending" | "running" | "ok" | "failed" | "skipped" | "stopped"; exitCode?: number | null; error?: string }>;
   onError: "continue" | "stop";
   repeat: boolean;
+  temporary: boolean;
   taskId: string | null;
   error?: string;
 };
@@ -1319,6 +1321,7 @@ function normalizeQueueGroup(raw: unknown): QueueGroup {
     onError: value.onError === "stop" ? "stop" : "continue",
     repeat: Boolean(value.repeat),
     pinned: value.pinned === true,
+    temporary: value.temporary === true,
     createdAt: typeof value.createdAt === "string" ? value.createdAt : undefined,
     updatedAt: typeof value.updatedAt === "string" ? value.updatedAt : undefined,
     lastRunAt: typeof value.lastRunAt === "string" ? value.lastRunAt : undefined,
@@ -1343,6 +1346,23 @@ function readQueueGroups(): QueueGroup[] {
 function writeQueueGroup(group: QueueGroup) {
   mkdirSync(queueGroupsDir(), { recursive: true });
   writeFileSync(queueGroupFilePath(group.id), `${JSON.stringify(group, null, 2)}\n`, "utf8");
+}
+
+function cleanupTemporaryQueueGroups() {
+  const dir = queueGroupsDir();
+  if (!existsSync(dir)) return;
+  for (const name of readdirSync(dir)) {
+    if (!name.endsWith(".json")) continue;
+    const file = path.join(dir, name);
+    try {
+      const group = normalizeQueueGroup(JSON.parse(readFileSync(file, "utf8")));
+      if (!group.temporary) continue;
+      rmSync(file, { force: true });
+      console.log(`[queue] removed leftover temporary group ${name}`);
+    } catch {
+      // Invalid files are reported by readQueueGroups; nothing to clean here.
+    }
+  }
 }
 
 function assertPlanNotRunning(name: string) {
@@ -1394,6 +1414,15 @@ function finishQueueRun(run: QueueRun, status: "completed" | "stopped", error?: 
   run.status = status;
   run.taskId = null;
   if (error) run.error = error;
+  // Ad-hoc "free start" queues are one-shot: drop the persisted group as soon
+  // as the run ends so the queue list goes back to the user's saved groups.
+  if (run.temporary) {
+    try {
+      rmSync(queueGroupFilePath(run.groupId), { force: true });
+    } catch (cleanupError) {
+      recordStartupWarning(`[queue] skip temporary group cleanup ${run.groupId}: ${String(cleanupError)}`);
+    }
+  }
   sendQueueEvent(run);
 }
 
@@ -1532,6 +1561,7 @@ function startQueueRun(group: QueueGroup, device: string, ownerWebContentsId?: n
     results: runItems.map((item) => ({ plan: item.plan, status: "pending" as const })),
     onError: group.onError,
     repeat: Boolean(group.repeat),
+    temporary: group.temporary === true,
     taskId: null,
   };
   queueRuns.set(group.id, run);
@@ -1822,6 +1852,7 @@ app.whenReady().then(() => {
       const hadExistingPlans = existsSync(runtimePlansDir) && readdirSync(runtimePlansDir).some((name) => name.endsWith(".json"));
       runtimeRoot();
       killOrphanedRuntimeBots();
+      cleanupTemporaryQueueGroups();
       // Older builds did not write the marker file, so an existing plan library
       // on first run of this version means "upgrade", not a fresh install.
       const shouldResetPlans = previousVersion
@@ -1957,6 +1988,7 @@ app.whenReady().then(() => {
     group.createdAt = group.createdAt ?? existing?.createdAt ?? timestamp;
     group.lastRunAt = group.lastRunAt ?? existing?.lastRunAt;
     group.pinned = existing?.pinned ?? group.pinned;
+    group.temporary = existing?.temporary ?? group.temporary;
     const existingItemRunAt = new Map((existing?.items ?? []).map((item) => [item.plan, item.lastRunAt]));
     group.items = group.items.map((item) => ({ ...item, lastRunAt: item.lastRunAt ?? existingItemRunAt.get(item.plan) }));
     writeQueueGroup(group);
