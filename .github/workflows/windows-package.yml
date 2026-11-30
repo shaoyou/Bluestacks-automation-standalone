@@ -21,6 +21,13 @@ jobs:
       - name: Checkout source
         uses: actions/checkout@v4
 
+      - name: Read app version
+        id: app-version
+        shell: pwsh
+        run: |
+          $version = (Get-Content package.json | ConvertFrom-Json).version
+          "version=$version" >> $env:GITHUB_OUTPUT
+
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
@@ -94,7 +101,7 @@ jobs:
       - name: Upload Windows 10/11 release
         uses: actions/upload-artifact@v4
         with:
-          name: bs-manager-windows-10-11-x64-${{ github.run_number }}
+          name: bs-manager-windows-10-11-x64-v${{ steps.app-version.outputs.version }}
           path: |
             electron_manager/release/*.exe
           if-no-files-found: error
@@ -129,7 +136,7 @@ jobs:
       - name: Upload Windows 7 legacy release
         uses: actions/upload-artifact@v4
         with:
-          name: bs-manager-windows-7-x64-legacy-${{ github.run_number }}
+          name: bs-manager-windows-7-x64-legacy-v${{ steps.app-version.outputs.version }}
           path: |
             electron_manager/release/win7-legacy/*.exe
           if-no-files-found: error
