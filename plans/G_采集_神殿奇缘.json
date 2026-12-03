@@ -1,0 +1,620 @@
+{
+  "actions": [
+    {
+      "actions": [
+        {
+          "type": "joystick",
+          "x": 540,
+          "y": 1720,
+          "angle": 50,
+          "seconds": 5,
+          "distance": 180,
+          "remark": "50度5秒"
+        },
+        {
+          "type": "joystick",
+          "x": 540,
+          "y": 1720,
+          "angle": 120,
+          "seconds": 2,
+          "distance": 180,
+          "remark": "120度2秒"
+        },
+        {
+          "type": "joystick",
+          "x": 540,
+          "y": 1720,
+          "angle": 20,
+          "seconds": 6,
+          "distance": 180,
+          "remark": "20度2秒"
+        },
+        {
+          "type": "joystick",
+          "x": 540,
+          "y": 1720,
+          "angle": 60,
+          "seconds": 4,
+          "distance": 180,
+          "remark": "60度4秒"
+        },
+        {
+          "type": "wait",
+          "seconds": 10,
+          "remark": "等待10秒"
+        },
+        {
+          "remark": "点击回城",
+          "type": "click",
+          "x": 989,
+          "y": 1709
+        },
+        {
+          "seconds": 1,
+          "type": "wait"
+        },
+        {
+          "remark": "点击(OK)",
+          "type": "click",
+          "x": 744,
+          "y": 1123
+        },
+        {
+          "remark": "识别放大镜图标后继续下一步",
+          "type": "if_image",
+          "templates": [
+            "../image_templates/bl_baoxiaoxing_harmony_1260x2720.png",
+            "../image_templates/bl_baoxiaoxing_1080x1920.png",
+            "../image_templates/bl_baoxiaoxing.png"
+          ],
+          "max_candidates": 32,
+          "threshold": 0.7,
+          "min_color_similarity": 0.75,
+          "scales": [
+            1
+          ],
+          "timeout_sec": 15,
+          "interval_sec": 5,
+          "then_actions": [
+            {
+              "type": "log",
+              "message": "已识别到放大镜图标，继续下一步"
+            }
+          ],
+          "else_actions": [
+            {
+              "type": "log",
+              "message": "15秒内未识别到放大镜图标，继续下一步"
+            }
+          ]
+        },
+        {
+          "remark": "点击传送阵",
+          "type": "click",
+          "x": 649,
+          "y": 831
+        },
+        {
+          "seconds": 1,
+          "type": "wait"
+        },
+        {
+          "remark": "目标：曲折小径 开始传送",
+          "type": "click",
+          "x": 685,
+          "y": 1058
+        },
+        {
+          "remark": "识别放大镜图标后继续下一步",
+          "type": "if_image",
+          "templates": [
+            "../image_templates/bl_baoxiaoxing_harmony_1260x2720.png",
+            "../image_templates/bl_baoxiaoxing_1080x1920.png",
+            "../image_templates/bl_baoxiaoxing.png"
+          ],
+          "max_candidates": 32,
+          "threshold": 0.7,
+          "min_color_similarity": 0.75,
+          "scales": [
+            1
+          ],
+          "timeout_sec": 10,
+          "interval_sec": 5,
+          "then_actions": [
+            {
+              "type": "log",
+              "message": "已识别到放大镜图标，继续下一步"
+            }
+          ],
+          "else_actions": [
+            {
+              "type": "log",
+              "message": "15秒内未识别到放大镜图标，继续下一步"
+            }
+          ]
+        },
+        {
+          "type": "trace",
+          "remark": "-55度6秒",
+          "points": [
+            {
+              "x": 540,
+              "y": 1720,
+              "t_ms": 0
+            },
+            {
+              "x": 643,
+              "y": 1867,
+              "t_ms": 100
+            },
+            {
+              "x": 643,
+              "y": 1867,
+              "t_ms": 6000
+            }
+          ],
+          "mode": "motion",
+          "min_segment_ms": 1,
+          "max_segment_ms": 6000
+        },
+        {
+          "type": "joystick",
+          "x": 540,
+          "y": 1720,
+          "angle": 40,
+          "seconds": 2,
+          "distance": 180,
+          "remark": "40度2秒"
+        },
+        {
+          "type": "joystick",
+          "x": 540,
+          "y": 1720,
+          "angle": 90,
+          "seconds": 2.5,
+          "distance": 180,
+          "remark": "90度2.5秒"
+        },
+        {
+          "type": "wait",
+          "seconds": 10,
+          "remark": "等待10秒"
+        },
+        {
+          "remark": "点击回城",
+          "type": "click",
+          "x": 989,
+          "y": 1709
+        },
+        {
+          "seconds": 1,
+          "type": "wait"
+        },
+        {
+          "remark": "点击(OK)",
+          "type": "click",
+          "x": 744,
+          "y": 1123
+        },
+        {
+          "remark": "识别放大镜图标后继续下一步",
+          "type": "if_image",
+          "templates": [
+            "../image_templates/bl_baoxiaoxing_harmony_1260x2720.png",
+            "../image_templates/bl_baoxiaoxing_1080x1920.png",
+            "../image_templates/bl_baoxiaoxing.png"
+          ],
+          "max_candidates": 32,
+          "threshold": 0.7,
+          "min_color_similarity": 0.75,
+          "scales": [
+            1
+          ],
+          "timeout_sec": 15,
+          "interval_sec": 5,
+          "then_actions": [
+            {
+              "type": "log",
+              "message": "已识别到放大镜图标，继续下一步"
+            }
+          ],
+          "else_actions": [
+            {
+              "type": "log",
+              "message": "15秒内未识别到放大镜图标，继续下一步"
+            }
+          ]
+        },
+        {
+          "remark": "点击传送阵",
+          "type": "click",
+          "x": 649,
+          "y": 831
+        },
+        {
+          "seconds": 1,
+          "type": "wait"
+        },
+        {
+          "remark": "点击：污染之林",
+          "type": "click",
+          "x": 302,
+          "y": 722
+        },
+        {
+          "seconds": 0.3,
+          "type": "wait"
+        },
+        {
+          "remark": "点击：污染哨站",
+          "type": "click",
+          "x": 683,
+          "y": 524
+        },
+        {
+          "remark": "识别放大镜图标后继续下一步",
+          "type": "if_image",
+          "templates": [
+            "../image_templates/bl_baoxiaoxing_harmony_1260x2720.png",
+            "../image_templates/bl_baoxiaoxing_1080x1920.png",
+            "../image_templates/bl_baoxiaoxing.png"
+          ],
+          "max_candidates": 32,
+          "threshold": 0.7,
+          "min_color_similarity": 0.75,
+          "scales": [
+            1.0
+          ],
+          "timeout_sec": 15,
+          "interval_sec": 5,
+          "then_actions": [
+            {
+              "type": "log",
+              "message": "已识别到放大镜图标，继续下一步"
+            }
+          ],
+          "else_actions": [
+            {
+              "type": "log",
+              "message": "15秒内未识别到放大镜图标，继续下一步"
+            }
+          ]
+        },
+        {
+          "type": "joystick",
+          "x": 540,
+          "y": 1720,
+          "angle": -20,
+          "seconds": 2.5,
+          "distance": 180,
+          "remark": "-20度2.5秒"
+        },
+        {
+          "type": "joystick",
+          "x": 540,
+          "y": 1720,
+          "angle": -145,
+          "seconds": 5,
+          "distance": 180,
+          "remark": "-145度5秒"
+        },
+        {
+          "type": "joystick",
+          "x": 540,
+          "y": 1720,
+          "angle": -150,
+          "seconds": 8,
+          "distance": 180,
+          "remark": "-150度8秒"
+        },
+        {
+          "type": "wait",
+          "seconds": 10,
+          "remark": "等待10秒"
+        },
+        {
+          "remark": "点击回城",
+          "type": "click",
+          "x": 989,
+          "y": 1709
+        },
+        {
+          "seconds": 1,
+          "type": "wait"
+        },
+        {
+          "remark": "点击(OK)",
+          "type": "click",
+          "x": 744,
+          "y": 1123
+        },
+        {
+          "remark": "识别放大镜图标后继续下一步",
+          "type": "if_image",
+          "templates": [
+            "../image_templates/bl_baoxiaoxing_harmony_1260x2720.png",
+            "../image_templates/bl_baoxiaoxing_1080x1920.png",
+            "../image_templates/bl_baoxiaoxing.png"
+          ],
+          "max_candidates": 32,
+          "threshold": 0.7,
+          "min_color_similarity": 0.75,
+          "scales": [
+            1
+          ],
+          "timeout_sec": 15,
+          "interval_sec": 5,
+          "then_actions": [
+            {
+              "type": "log",
+              "message": "已识别到放大镜图标，继续下一步"
+            }
+          ],
+          "else_actions": [
+            {
+              "type": "log",
+              "message": "15秒内未识别到放大镜图标，继续下一步"
+            }
+          ]
+        },
+        {
+          "remark": "点击传送阵",
+          "type": "click",
+          "x": 649,
+          "y": 831
+        },
+        {
+          "seconds": 1,
+          "type": "wait"
+        },
+        {
+          "remark": "点击：污染之林",
+          "type": "click",
+          "x": 302,
+          "y": 722
+        },
+        {
+          "seconds": 0.3,
+          "type": "wait"
+        },
+        {
+          "remark": "点击：污染哨站",
+          "type": "click",
+          "x": 683,
+          "y": 524
+        },
+        {
+          "remark": "识别放大镜图标后继续下一步",
+          "type": "if_image",
+          "templates": [
+            "../image_templates/bl_baoxiaoxing_harmony_1260x2720.png",
+            "../image_templates/bl_baoxiaoxing_1080x1920.png",
+            "../image_templates/bl_baoxiaoxing.png"
+          ],
+          "max_candidates": 32,
+          "threshold": 0.7,
+          "min_color_similarity": 0.75,
+          "scales": [
+            1.0
+          ],
+          "timeout_sec": 15,
+          "interval_sec": 5,
+          "then_actions": [
+            {
+              "type": "log",
+              "message": "已识别到放大镜图标，继续下一步"
+            }
+          ],
+          "else_actions": [
+            {
+              "type": "log",
+              "message": "15秒内未识别到放大镜图标，继续下一步"
+            }
+          ]
+        },
+        {
+          "type": "joystick",
+          "x": 540,
+          "y": 1720,
+          "angle": -20,
+          "seconds": 2.5,
+          "distance": 180,
+          "remark": "-20度2.5秒"
+        },
+        {
+          "type": "joystick",
+          "x": 540,
+          "y": 1720,
+          "angle": 45,
+          "seconds": 2.5,
+          "distance": 180,
+          "remark": "45度2.5秒"
+        },
+        {
+          "type": "wait",
+          "seconds": 10,
+          "remark": "等待10秒"
+        },
+        {
+          "remark": "点击回城",
+          "type": "click",
+          "x": 989,
+          "y": 1709
+        },
+        {
+          "seconds": 1,
+          "type": "wait"
+        },
+        {
+          "remark": "点击(OK)",
+          "type": "click",
+          "x": 744,
+          "y": 1123
+        },
+        {
+          "remark": "识别放大镜图标后继续下一步",
+          "type": "if_image",
+          "templates": [
+            "../image_templates/bl_baoxiaoxing_harmony_1260x2720.png",
+            "../image_templates/bl_baoxiaoxing_1080x1920.png",
+            "../image_templates/bl_baoxiaoxing.png"
+          ],
+          "max_candidates": 32,
+          "threshold": 0.7,
+          "min_color_similarity": 0.75,
+          "scales": [
+            1
+          ],
+          "timeout_sec": 15,
+          "interval_sec": 5,
+          "then_actions": [
+            {
+              "type": "log",
+              "message": "已识别到放大镜图标，继续下一步"
+            }
+          ],
+          "else_actions": [
+            {
+              "type": "log",
+              "message": "15秒内未识别到放大镜图标，继续下一步"
+            }
+          ]
+        },
+        {
+          "remark": "点击传送阵",
+          "type": "click",
+          "x": 649,
+          "y": 831
+        },
+        {
+          "seconds": 1,
+          "type": "wait"
+        },
+        {
+          "remark": "点击：污染之林",
+          "type": "click",
+          "x": 302,
+          "y": 722
+        },
+        {
+          "seconds": 0.3,
+          "type": "wait"
+        },
+        {
+          "remark": "点击：腐烂沼泽",
+          "type": "click",
+          "x": 673,
+          "y": 692
+        },
+        {
+          "remark": "识别放大镜图标后继续下一步",
+          "type": "if_image",
+          "templates": [
+            "../image_templates/bl_baoxiaoxing_harmony_1260x2720.png",
+            "../image_templates/bl_baoxiaoxing_1080x1920.png",
+            "../image_templates/bl_baoxiaoxing.png"
+          ],
+          "max_candidates": 32,
+          "threshold": 0.7,
+          "min_color_similarity": 0.75,
+          "scales": [
+            1.0
+          ],
+          "timeout_sec": 15,
+          "interval_sec": 5,
+          "then_actions": [
+            {
+              "type": "log",
+              "message": "已识别到放大镜图标，继续下一步"
+            }
+          ],
+          "else_actions": [
+            {
+              "type": "log",
+              "message": "15秒内未识别到放大镜图标，继续下一步"
+            }
+          ]
+        },
+        {
+          "type": "joystick",
+          "x": 540,
+          "y": 1720,
+          "angle": 110,
+          "seconds": 8,
+          "distance": 180,
+          "remark": "110度10.5秒"
+        },
+        {
+          "type": "joystick",
+          "x": 540,
+          "y": 1720,
+          "angle": 120,
+          "seconds": 2,
+          "distance": 180,
+          "remark": "120度2秒"
+        },
+        {
+          "seconds": 10,
+          "type": "wait"
+        },
+        {
+          "remark": "点击回城",
+          "type": "click",
+          "x": 989,
+          "y": 1709
+        },
+        {
+          "seconds": 1,
+          "type": "wait"
+        },
+        {
+          "remark": "点击(OK)",
+          "type": "click",
+          "x": 744,
+          "y": 1123
+        },
+        {
+          "remark": "识别放大镜图标后继续下一步",
+          "type": "if_image",
+          "templates": [
+            "../image_templates/bl_baoxiaoxing_harmony_1260x2720.png",
+            "../image_templates/bl_baoxiaoxing_1080x1920.png",
+            "../image_templates/bl_baoxiaoxing.png"
+          ],
+          "max_candidates": 32,
+          "threshold": 0.7,
+          "min_color_similarity": 0.75,
+          "scales": [
+            1.0
+          ],
+          "timeout_sec": 15,
+          "interval_sec": 5,
+          "then_actions": [
+            {
+              "type": "log",
+              "message": "已识别到放大镜图标，继续下一步"
+            }
+          ],
+          "else_actions": [
+            {
+              "type": "log",
+              "message": "15秒内未识别到放大镜图标，继续下一步"
+            }
+          ]
+        }
+      ],
+      "count": 1,
+      "type": "loop"
+    }
+  ],
+  "device": "127.0.0.1:5555",
+  "jitter_px": 3,
+  "max_runtime_sec": 0,
+  "variables": [
+    {
+      "name": "EXEC_CYCLE_DAYS",
+      "note": "计划组默认执行周期（天）",
+      "value": "1"
+    }
+  ]
+}

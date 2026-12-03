@@ -34,7 +34,7 @@
           "scales": [
             1.0
           ],
-          "timeout_sec": 10,
+          "timeout_sec": 15,
           "interval_sec": 5,
           "then_actions": [
             {
@@ -55,7 +55,15 @@
                   "type": "click",
                   "x": 853,
                   "y": 1422,
-                  "remark": "点击进攻"
+                  "remark": "点击进攻",
+                  "resolution_overrides": [
+                    {
+                      "width": 1216,
+                      "height": 2688,
+                      "x": 961,
+                      "y": 2077
+                    }
+                  ]
                 },
 
 
@@ -250,7 +258,7 @@
           "else_actions": [
             {
               "type": "log",
-              "message": "10秒内未识别到竞技场放大镜图标，继续下一步"
+              "message": "15秒内未识别到竞技场放大镜图标，继续下一步"
             }
           ]
         }
