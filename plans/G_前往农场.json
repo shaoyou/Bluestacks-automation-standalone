@@ -1,0 +1,26 @@
+{
+  "device": "",
+  "jitter_px": 0,
+  "max_runtime_sec": 0,
+  "variables": [],
+  "actions": [
+    {
+      "type": "joystick",
+      "x": 540,
+      "y": 1720,
+      "angle": 135,
+      "seconds": 2.5,
+      "distance": 180,
+      "remark": "135度2.5秒"
+    },
+    {
+      "type": "joystick",
+      "x": 540,
+      "y": 1720,
+      "angle": -160,
+      "seconds": 5,
+      "distance": 180,
+      "remark": "-160度5秒"
+    }
+  ]
+}

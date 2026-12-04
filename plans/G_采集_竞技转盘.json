@@ -403,7 +403,10 @@
                             "message": "15秒内未识别到放大镜图标，继续下一步"
                         }
                     ]
-                },
+                }
+
+,
+                
                 {
                     "remark": "点击传送阵",
                     "type": "click",
@@ -420,7 +423,7 @@
                     "x": 289,
                     "y": 622
                 },
-                {
+{
                     "seconds": 0.3,
                     "type": "wait"
                 },
@@ -459,6 +462,10 @@
                         }
                     ]
                 },
+                
+                
+                
+                
                 {
                     "type": "joystick",
                     "x": 540,
@@ -467,8 +474,7 @@
                     "seconds": 2,
                     "distance": 180,
                     "remark": "-90度2秒"
-                },
-                {
+                }, {
                     "type": "joystick",
                     "x": 540,
                     "y": 1720,
@@ -478,24 +484,25 @@
                     "remark": "-135度8.5秒"
                 },
                 {
-                    "type": "joystick",
-                    "x": 540,
-                    "y": 1720,
-                    "angle": -135,
-                    "seconds": 5,
-                    "distance": 180,
-                    "remark": "-135度5秒"
+                  "type": "joystick",
+                  "x": 540,
+                  "y": 1720,
+                  "angle": -135,
+                  "seconds": 5,
+                  "distance": 180,
+                  "remark": "-135度5秒"
                 },
                 {
-                    "type": "joystick",
-                    "x": 540,
-                    "y": 1720,
-                    "angle": -155,
-                    "seconds": 3,
-                    "distance": 180,
-                    "remark": "-155度3秒"
+                  "type": "joystick",
+                  "x": 540,
+                  "y": 1720,
+                  "angle": -155,
+                  "seconds": 3,
+                  "distance": 180,
+                  "remark": "-155度3秒"
                 },
-                {
+               
+{
                     "remark": "点击回城",
                     "type": "click",
                     "x": 989,
