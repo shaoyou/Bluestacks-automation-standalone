@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, CircleStop, Copy, Crosshair, FileCode2, FolderOpen, ImagePlus, LockKeyhole, MonitorSmartphone, PanelsTopLeft, Pencil, Play, PlayCircle, Plus, RefreshCw, Save, ScanText, SquareDashedMousePointer, TerminalSquare, Trash2, Upload, X } from "lucide-react";
+import { AlignLeft, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, CircleStop, Copy, Crosshair, FileCode2, FolderOpen, ImagePlus, LockKeyhole, MonitorSmartphone, PanelsTopLeft, Pencil, Play, PlayCircle, Plus, RefreshCw, Save, ScanText, SquareDashedMousePointer, TerminalSquare, Trash2, Upload, X } from "lucide-react";
 import { LogActions, LogPanel, PageHeading, PromptDialog, Toggle } from "../components/layout";
 import { newestFirstLog, updateVariables, type RunnerSelection, type ScriptVariable, type SharedProps } from "../app/shared";
 
@@ -7,10 +7,109 @@ type ImageRegion = { x: number; y: number; width: number; height: number };
 type WheelTurn = { id: number; angle: string; seconds: string };
 type CaptureMode = "template" | "region";
 const DEBUG_SNIPPET_PLAN = "__debug_snippet__.json";
+const EDITOR_INDENT = "  ";
 
 // 界面只展示脚本名，实际读写仍使用带 .json 的文件名。
 function planDisplayName(name: string) {
   return name.replace(/\.json$/i, "");
+}
+
+type IndentResult = { source: string; start: number; end: number };
+
+// Tab 缩进：单行选区/光标处插入两个空格；跨行选区整体缩进。
+// Shift+Tab 则去掉当前行或选中行行首的一个 Tab/最多两个空格。
+function indentText(source: string, start: number, end: number, outdent: boolean): IndentResult | null {
+  const hasSelection = end > start;
+  const multiLine = hasSelection && source.slice(start, end).includes("\n");
+  if (!outdent && !multiLine) {
+    const next = `${source.slice(0, start)}${EDITOR_INDENT}${source.slice(end)}`;
+    return { source: next, start: start + EDITOR_INDENT.length, end: start + EDITOR_INDENT.length };
+  }
+  const firstLineStart = source.lastIndexOf("\n", start - 1) + 1;
+  const lastLineProbe = hasSelection ? end - 1 : end;
+  const lastLineStart = source.lastIndexOf("\n", lastLineProbe - 1) + 1;
+  let blockEnd = source.indexOf("\n", lastLineStart);
+  if (blockEnd < 0) blockEnd = source.length;
+  const lines = source.slice(firstLineStart, blockEnd).split("\n");
+  if (!outdent) {
+    const indented = lines.map((line) => `${EDITOR_INDENT}${line}`).join("\n");
+    return {
+      source: source.slice(0, firstLineStart) + indented + source.slice(blockEnd),
+      start: start + EDITOR_INDENT.length,
+      end: end + EDITOR_INDENT.length * lines.length,
+    };
+  }
+  let removedBeforeStart = 0;
+  let removedBeforeEnd = 0;
+  let offset = firstLineStart;
+  const outdented = lines.map((line) => {
+    const match = /^( {1,2}|\t)/.exec(line);
+    const remove = match ? match[0].length : 0;
+    if (offset < start) removedBeforeStart += remove;
+    if (offset < end) removedBeforeEnd += remove;
+    offset += line.length + 1;
+    return line.slice(remove);
+  });
+  const next = source.slice(0, firstLineStart) + outdented.join("\n") + source.slice(blockEnd);
+  if (next === source) return null;
+  return {
+    source: next,
+    start: Math.max(firstLineStart, start - removedBeforeStart),
+    end: Math.max(firstLineStart, end - removedBeforeEnd),
+  };
+}
+
+type TextRange = { start: number; end: number };
+
+function bracketRangeAtSelection(source: string, start: number, end: number): TextRange | null {
+  const isBracket = (character: string) => character === "[" || character === "]" || character === "{" || character === "}";
+  const selected = source.slice(start, end);
+  let bracketIndex = -1;
+  if (selected.length === 1 && isBracket(selected)) bracketIndex = start;
+  if (bracketIndex < 0) {
+    for (let offset = 0; offset < selected.length; offset += 1) {
+      if (isBracket(selected[offset])) {
+        bracketIndex = start + offset;
+        break;
+      }
+    }
+  }
+  if (bracketIndex < 0 && start < source.length && isBracket(source[start])) bracketIndex = start;
+  if (bracketIndex < 0 && start > 0 && isBracket(source[start - 1])) bracketIndex = start - 1;
+  if (bracketIndex < 0) return null;
+
+  const pairs = new Map<number, number>();
+  const stack: number[] = [];
+  let quoted = false;
+  let escaped = false;
+  for (let index = 0; index < source.length; index += 1) {
+    const character = source[index];
+    if (quoted) {
+      if (escaped) escaped = false;
+      else if (character === "\\") escaped = true;
+      else if (character === "\"") quoted = false;
+      continue;
+    }
+    if (character === "\"") {
+      quoted = true;
+      continue;
+    }
+    if (character === "[" || character === "{") {
+      stack.push(index);
+      continue;
+    }
+    if (character !== "]" && character !== "}") continue;
+    const opener = stack.pop();
+    if (opener === undefined) continue;
+    const pairMatches = (source[opener] === "[" && character === "]") || (source[opener] === "{" && character === "}");
+    if (!pairMatches) continue;
+    pairs.set(opener, index);
+    pairs.set(index, opener);
+    if (opener === bracketIndex || index === bracketIndex) break;
+  }
+  const partner = pairs.get(bracketIndex);
+  if (partner === undefined) return null;
+  return { start: Math.min(bracketIndex, partner), end: Math.max(bracketIndex, partner) + 1 };
 }
 
 function numberValue(value: string, fallback: number) {
@@ -217,6 +316,7 @@ function ScreenshotSelector({
 
 export function ScriptsPage(props: SharedProps) {
   const dirty = props.source !== props.savedSource;
+  const editorLineCount = Math.max(1, props.source.split("\n").length);
   const [templates, setTemplates] = useState<string[]>([]);
   const [variables, setVariables] = useState<ScriptVariable[]>([]);
   const [quickX, setQuickX] = useState("540");
@@ -249,6 +349,7 @@ export function ScriptsPage(props: SharedProps) {
   const [wheelTurns, setWheelTurns] = useState<WheelTurn[]>([]);
   const turnCounter = useRef(0);
   const editorRef = useRef<HTMLTextAreaElement>(null);
+  const gutterRef = useRef<HTMLDivElement>(null);
   const editorSelection = useRef({ start: 0, end: 0 });
   useEffect(() => { void window.bsManager.templatesList().then(setTemplates); }, []);
   useEffect(() => { if (!editorDevice && props.devices.length === 1) setEditorDevice(props.devices[0]); }, [editorDevice, props.devices]);
@@ -259,6 +360,13 @@ export function ScriptsPage(props: SharedProps) {
     if (editorDevice && props.devices.length > 0 && !props.devices.includes(editorDevice)) setEditorDevice("");
   }, [editorDevice, props.devices]);
   useEffect(() => { editorSelection.current = { start: 0, end: 0 }; }, [props.activePlan]);
+  useEffect(() => {
+    window.requestAnimationFrame(() => {
+      const editor = editorRef.current;
+      const gutter = gutterRef.current;
+      if (editor && gutter) gutter.scrollTop = editor.scrollTop;
+    });
+  }, [props.activePlan, props.source]);
   useEffect(() => {
     try {
       const raw = (JSON.parse(props.source) as { variables?: unknown }).variables;
@@ -315,6 +423,8 @@ export function ScriptsPage(props: SharedProps) {
       // 保持插入前的可视位置，不跟随光标跳到新插入代码的末尾。
       target.scrollTop = scrollTop;
       target.scrollLeft = scrollLeft;
+      const gutter = gutterRef.current;
+      if (gutter) gutter.scrollTop = scrollTop;
     });
   };
   const imageSearchRegion = region ?? { x: 0, y: 0, width: captureSize.width, height: captureSize.height };
@@ -448,6 +558,52 @@ export function ScriptsPage(props: SharedProps) {
       props.setNotice(`片段调试启动失败: ${String(error)}`);
     }
   };
+  const selectMatchingBracket = (event: React.MouseEvent<HTMLTextAreaElement>) => {
+    const target = event.currentTarget;
+    const range = bracketRangeAtSelection(props.source, target.selectionStart, target.selectionEnd);
+    if (!range) return;
+    event.preventDefault();
+    target.setSelectionRange(range.start, range.end);
+    editorSelection.current = { start: range.start, end: range.end };
+  };
+  const applyTabIndent = (event: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    event.preventDefault();
+    const result = indentText(props.source, event.currentTarget.selectionStart, event.currentTarget.selectionEnd, event.shiftKey);
+    if (!result) return;
+    props.setSource(result.source);
+    editorSelection.current = { start: result.start, end: result.end };
+    window.requestAnimationFrame(() => {
+      const target = editorRef.current;
+      if (!target) return;
+      target.focus({ preventScroll: true });
+      target.setSelectionRange(result.start, result.end);
+    });
+  };
+  const formatEditor = () => {
+    if (!props.activePlan) return props.setNotice("请先选择计划文件");
+    const editor = editorRef.current;
+    const scrollTop = editor?.scrollTop ?? 0;
+    const scrollLeft = editor?.scrollLeft ?? 0;
+    let formatted = "";
+    try {
+      formatted = `${JSON.stringify(JSON.parse(props.source), null, 2)}\n`;
+    } catch (error) {
+      return props.setNotice(`格式化失败: JSON 格式错误 ${error instanceof Error ? error.message : String(error)}`);
+    }
+    if (formatted === props.source) return props.setNotice("脚本已经是标准格式");
+    props.setSource(formatted);
+    // 格式化后原有光标位置已失效，避免快捷插入落到错误位置。
+    editorSelection.current = { start: 0, end: 0 };
+    props.setNotice("已格式化，请保存");
+    window.requestAnimationFrame(() => {
+      const target = editorRef.current;
+      if (!target) return;
+      target.scrollTop = scrollTop;
+      target.scrollLeft = scrollLeft;
+      const gutter = gutterRef.current;
+      if (gutter) gutter.scrollTop = scrollTop;
+    });
+  };
   const debug = () => {
     if (!props.runtime || !props.activePlan) return props.setNotice("请先选择计划文件");
     if (dirty) return props.setNotice("请先保存计划，再进行调试运行");
@@ -460,7 +616,7 @@ export function ScriptsPage(props: SharedProps) {
     <PageHeading title="脚本工作区" detail="编辑 JSON 计划，并从设备取点、裁图和生成常用自动化动作。"><button className="button secondary" onClick={props.createPlan}><Plus size={16} />新建</button><button className="button secondary" title="打开脚本保存的 plans 目录" onClick={() => void window.bsManager.plansOpenFolder().catch((error) => props.setNotice(`打开目录失败: ${String(error)}`))}><FolderOpen size={16} />打开目录</button><button className="button secondary" onClick={() => void props.refreshDevices()}><RefreshCw size={16} />刷新设备</button><span className="heading-debug-group"><label className="heading-select" title="调试运行、截图和取点使用的设备"><span>调试设备</span><select aria-label="调试设备" disabled={props.running[debugTaskId]} value={editorDevice} onChange={(event) => setEditorDevice(event.target.value)}><option value="">自动</option>{props.devices.map((device) => <option key={device}>{device}</option>)}</select></label>{props.running[debugTaskId] ? <button className="button danger" onClick={() => void window.bsManager.stopTask(debugTaskId)}><CircleStop size={16} />停止调试</button> : <><button className="button secondary" disabled={!props.activePlan} title="仅运行选中的动作；未选中时运行光标所在的动作。无需保存，支持 Ctrl/Cmd+Enter" onClick={() => void runSnippet()}><PlayCircle size={16} />运行片段</button><button className="button secondary" disabled={!props.activePlan || dirty} title={editorDevice ? `在 ${editorDevice} 上调试运行` : "自动选择第一个可用设备调试运行"} onClick={debug}><Play size={16} />调试运行</button></>}</span><button className="button secondary" onClick={() => document.querySelector(".script-log")?.scrollIntoView({ behavior: "smooth", block: "start" })}><TerminalSquare size={16} />日志</button><button className="button primary" disabled={!props.activePlan || !dirty} onClick={() => void props.savePlan()}><Save size={16} />保存</button></PageHeading>
     <div className="script-layout">
       <section className="plan-list panel"><div className="panel-title"><span>计划文件</span><button className="icon-button" title="刷新" onClick={() => void refresh()}><RefreshCw size={15} /></button></div><div className="plan-scroll">{props.plans.map((name) => <button key={name} className={`plan-item ${name === props.activePlan ? "selected" : ""}`} title={name} onClick={() => void props.loadPlan(name)}><FileCode2 size={16} /><span>{planDisplayName(name)}</span></button>)}</div><div className="list-footer plan-list-footer"><button className="button quiet" disabled={!props.activePlan || dirty} title={dirty ? "请先保存当前修改" : "重命名当前脚本"} onClick={() => setPlanDialog({ mode: "rename", defaultValue: planDisplayName(props.activePlan ?? "") })}><Pencil size={14} />重命名</button><button className="button quiet" disabled={!props.activePlan || dirty} title={dirty ? "请先保存当前修改" : "复制当前脚本"} onClick={() => setPlanDialog({ mode: "copy", defaultValue: `${planDisplayName(props.activePlan ?? "")}_copy` })}><Copy size={14} />复制</button><button className="button quiet danger" disabled={!props.activePlan} onClick={() => void props.deletePlan()}><Trash2 size={15} />删除</button></div></section>
-      <section className="editor-column"><div className="editor-toolbar"><div><span className="eyebrow">JSON 计划</span><strong title={props.activePlan ?? undefined}>{props.activePlan ? planDisplayName(props.activePlan) : "未选择计划"}</strong>{dirty && <span className="dirty-mark">未保存</span>}</div><button className="button quiet" onClick={() => void window.bsManager.templatesImport().then(async (value) => { if (value) { setTemplates(await window.bsManager.templatesList()); props.setNotice(`模板已导入: ${value}`); } })}><Upload size={15} />导入模板</button></div><textarea ref={editorRef} className="code-editor" aria-label="脚本 JSON 编辑器" spellCheck={false} value={props.source} onSelect={(event) => { editorSelection.current = { start: event.currentTarget.selectionStart, end: event.currentTarget.selectionEnd }; }} onBlur={(event) => { editorSelection.current = { start: event.currentTarget.selectionStart, end: event.currentTarget.selectionEnd }; }} onChange={(event) => { editorSelection.current = { start: event.currentTarget.selectionStart, end: event.currentTarget.selectionEnd }; props.setSource(event.target.value); props.setNotice("正在编辑"); }} onKeyDown={(event) => { if ((event.metaKey || event.ctrlKey) && event.key === "Enter") { event.preventDefault(); void runSnippet(); } }} /></section>
+      <section className="editor-column"><div className="editor-toolbar"><div><span className="eyebrow">JSON 计划</span><strong title={props.activePlan ?? undefined}>{props.activePlan ? planDisplayName(props.activePlan) : "未选择计划"}</strong>{dirty && <span className="dirty-mark">未保存</span>}</div><div className="editor-toolbar-actions"><button className="button quiet" disabled={!props.activePlan} title="按标准 JSON 格式整理缩进和换行" onClick={formatEditor}><AlignLeft size={15} />格式化</button><button className="button quiet" onClick={() => void window.bsManager.templatesImport().then(async (value) => { if (value) { setTemplates(await window.bsManager.templatesList()); props.setNotice(`模板已导入: ${value}`); } })}><Upload size={15} />导入模板</button></div></div><div className="code-editor-body"><div ref={gutterRef} className="code-gutter" aria-hidden="true">{Array.from({ length: editorLineCount }, (_, index) => index + 1).join("\n")}</div><textarea ref={editorRef} className="code-editor" aria-label="脚本 JSON 编辑器" spellCheck={false} wrap="off" value={props.source} onScroll={(event) => { const gutter = gutterRef.current; if (gutter) gutter.scrollTop = event.currentTarget.scrollTop; }} onSelect={(event) => { editorSelection.current = { start: event.currentTarget.selectionStart, end: event.currentTarget.selectionEnd }; }} onBlur={(event) => { editorSelection.current = { start: event.currentTarget.selectionStart, end: event.currentTarget.selectionEnd }; }} onChange={(event) => { editorSelection.current = { start: event.currentTarget.selectionStart, end: event.currentTarget.selectionEnd }; props.setSource(event.target.value); props.setNotice("正在编辑"); }} onDoubleClick={selectMatchingBracket} onKeyDown={(event) => { if (event.key === "Tab") { applyTabIndent(event); return; } if ((event.metaKey || event.ctrlKey) && event.key === "Enter") { event.preventDefault(); void runSnippet(); } }} /></div></section>
       <aside className="inspector">
         <section className="panel script-device-panel"><div className="panel-title"><span>编辑设备</span><span className={`run-state ${props.running[debugTaskId] ? "live" : ""}`}>{props.running[debugTaskId] ? "调试中" : "待命"}</span></div><div><select aria-label="编辑设备" value={editorDevice} onChange={(event) => setEditorDevice(event.target.value)}><option value="">选择设备</option>{props.devices.map((device) => <option key={device}>{device}</option>)}</select><div className="picker-actions">{!props.running["click-picker"] ? <button className="button secondary" onClick={startPicker}><Crosshair size={15} />开始取点</button> : <button className="button danger" onClick={() => void window.bsManager.stopTask("click-picker")}><CircleStop size={15} />停止取点</button>}<button className="button quiet" disabled={!props.pickedCoordinates.length} onClick={() => props.setPickedCoordinates([])}><Trash2 size={14} />清空</button></div>{props.pickedCoordinates.length > 0 && <div className="coordinate-list">{props.pickedCoordinates.map((point, index) => <div key={`${point.capturedAt}-${index}`}><code>x={point.x}, y={point.y}</code><span><button className="icon-button" title="插入点击" onClick={() => append({ type: "click", x: point.x, y: point.y, remark: `点击(${point.x},${point.y})` })}><Plus size={14} /></button><button className="icon-button" title="设为摇杆中心" onClick={() => { setWheelCenterX(String(point.x)); setWheelBottomInset(String(Math.max(0, captureSize.height - point.y))); }}><Crosshair size={14} /></button><button className="icon-button" title="复制坐标" onClick={() => void navigator.clipboard.writeText(`x=${point.x}, y=${point.y}`)}><Copy size={14} /></button></span></div>)}</div>}</div></section>
         <section className="panel"><div className="panel-title"><span>运行变量</span><button className="icon-button" title="添加变量" onClick={() => setVariables([...variables, { name: "", value: "", note: "" }])}><Plus size={15} /></button></div><div className="variables">{variables.length === 0 && <p className="empty-note">此计划暂无变量。</p>}{variables.map((item, index) => <div className="variable-row" key={`${item.name}-${index}`}><input aria-label="变量名" value={item.name} placeholder="NAME" onChange={(event) => setVariables(variables.map((v, i) => i === index ? { ...v, name: event.target.value } : v))} /><input aria-label="变量值" value={item.value} placeholder="value" onChange={(event) => setVariables(variables.map((v, i) => i === index ? { ...v, value: event.target.value } : v))} /><input aria-label="变量备注" value={item.note} placeholder="备注" onChange={(event) => setVariables(variables.map((v, i) => i === index ? { ...v, note: event.target.value } : v))} /><button className="icon-button" title="删除变量" onClick={() => setVariables(variables.filter((_, i) => i !== index))}><Trash2 size={14} /></button></div>)}</div><button className="button secondary full" onClick={applyVariables}><Save size={15} />应用变量</button></section>

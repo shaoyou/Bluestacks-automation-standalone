@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { CircleStop, CopyPlus, Download, GripVertical, Layers, ListStart, Pencil, PencilLine, Pin, Play, Plus, RefreshCw, Save, Trash2, X, Zap } from "lucide-react";
+import { CircleStop, CopyPlus, Download, GripVertical, Layers, ListStart, Pencil, PencilLine, Pin, Play, Plus, RefreshCw, Repeat, Save, Trash2, X, Zap } from "lucide-react";
 import { PageHeading, PromptDialog, Toggle } from "../components/layout";
 import { FreeQueueDialog } from "../components/FreeQueueDialog";
 import type { QueueGroup, QueueGroupItem, QueueItemResult, QueueItemStatus, QueueRunSnapshot } from "../types";
@@ -564,7 +564,10 @@ export function QueueGroupPage(props: SharedProps) {
               <span>{group.items.map((item) => planShortLabel(item.plan)).join(" → ") || "（空）"}</span>
             </div>
             <div className="queue-card-side">
-              <span className={`run-state ${running ? "live" : ""}`}>{statusLabel(group)}</span>
+              <span className="queue-card-state-row">
+                <span className={`run-state ${running ? "live" : ""}`}>{statusLabel(group)}</span>
+                {group.repeat && <span className={`queue-loop-badge ${running ? "live" : ""}`} title="整队循环已开启"><Repeat size={11} />循环</span>}
+              </span>
               <span className="queue-last-run" title={group.lastRunAt ?? ""}>{group.lastRunAt ? `全部执行 ${formatLastRun(group.lastRunAt)}` : "尚未全部执行"}</span>
               {group.items.filter((item) => (item.cycleDays ?? 0) > 0).map((item) => (
                 <span className="queue-last-run queue-cycle-last" key={`cycle-${item.plan}`} title={`每 ${item.cycleDays} 天执行一次`}>

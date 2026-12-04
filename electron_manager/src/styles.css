@@ -78,10 +78,13 @@ h2 { font-size: 18px; }
 .device-list > div { display: flex; align-items: center; gap: 8px; padding: 9px 10px; border: 1px solid #334047; border-radius: 4px; background: #151b1e; }
 .device-list code { color: #cfe3df; font-size: 12px; }
 .danger { color: #ffb1aa; }
-.editor-column { display: flex; min-width: 0; flex-direction: column; border: 1px solid #29353a; background: #141b1e; }
+.editor-column { display: flex; min-width: 0; min-height: 0; flex-direction: column; overflow: hidden; border: 1px solid #29353a; background: #141b1e; }
 .editor-toolbar { display: flex; align-items: center; justify-content: space-between; min-height: 56px; padding: 8px 14px; border-bottom: 1px solid #29353a; }
 .editor-toolbar strong { display: inline-block; margin-top: 2px; font-size: 13px; }
-.code-editor { width: 100%; flex: 1; min-height: 0; resize: none; padding: 18px; border: 0; outline: none; color: #dcebea; background: #111719; font-family: "SF Mono", Menlo, Consolas, monospace; font-size: 13px; line-height: 1.56; tab-size: 2; }
+.editor-toolbar-actions { display: flex; align-items: center; gap: 8px; }
+.code-editor-body { display: flex; flex: 1; min-height: 0; overflow: hidden; }
+.code-gutter { flex: 0 0 auto; min-width: 44px; overflow: hidden; padding: 18px 10px 18px 12px; border-right: 1px solid #29353a; color: #5f7278; background: #0f1517; font-family: "SF Mono", Menlo, Consolas, monospace; font-size: 13px; line-height: 1.56; text-align: right; white-space: pre; user-select: none; }
+.code-editor { flex: 1 1 auto; width: auto; min-width: 0; min-height: 0; resize: none; padding: 18px; border: 0; outline: none; color: #dcebea; background: #111719; font-family: "SF Mono", Menlo, Consolas, monospace; font-size: 13px; line-height: 1.56; tab-size: 2; }
 .inspector { display: grid; align-content: start; gap: 14px; overflow: auto; }
 .variables { padding: 8px; }
 .variable-row { display: grid; grid-template-columns: 1fr; gap: 5px; position: relative; padding: 8px 28px 8px 0; border-bottom: 1px solid #29353a; }
@@ -243,6 +246,9 @@ h2 { font-size: 18px; }
 .queue-card { display: grid; gap: 10px; padding: 14px 16px; }
 .queue-card-header { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
 .queue-card-side { display: grid; gap: 4px; justify-items: end; }
+.queue-card-state-row { display: inline-flex; align-items: center; gap: 6px; }
+.queue-loop-badge { display: inline-flex; align-items: center; gap: 3px; padding: 2px 6px; border: 1px solid #4b4a33; border-radius: 3px; color: #c9b98a; background: #2a291c; font-size: 10px; line-height: 1.4; white-space: nowrap; }
+.queue-loop-badge.live { color: #ffe9bd; border-color: #7a6330; background: #54462a; }
 .queue-last-run { color: #8fa0a5; font-size: 11px; white-space: nowrap; }
 .queue-editor-actions .queue-delete-button { margin-right: auto; }
 .queue-cycle { width: 72px; height: 28px; min-width: 0; padding: 0 8px; border: 1px solid #35454b; border-radius: 4px; outline: none; color: #e6eeee; background: #111719; font-size: 12px; }

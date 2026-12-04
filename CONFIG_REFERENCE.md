@@ -94,6 +94,7 @@
 - `find_image`
 - `find_image_click`
 - `if_image`
+- `while_image`
 - `find_text_click`
 - `swipe`
 - `trace`
@@ -120,15 +121,15 @@
 { "type": "click_match" }
 ```
 
-- 用于点击最近一次 `if_image` 命中的中心点
-- 典型用法：写在 `if_image.then_actions` 里
+- 用于点击最近一次 `if_image` / `while_image` 命中的中心点
+- 典型用法：写在 `if_image.then_actions` 或 `while_image.actions` 里
 - 支持可选偏移：
 
 ```json
 { "type": "click_match", "offset_x": 12, "offset_y": -8, "remark": "点击命中图标右上角" }
 ```
 
-- 如果当前运行上下文里没有可用的 `if_image` 命中结果，会报错提醒脚本写法有问题
+- 如果当前运行上下文里没有可用的 `if_image` / `while_image` 命中结果，会报错提醒脚本写法有问题
 
 ### 3.3 save_screenshot
 
@@ -269,6 +270,31 @@
   ]
 }
 ```
+
+### 3.6.1 while_image
+
+```json
+{
+  "type": "while_image",
+  "template": "../image_templates/attack_button.png",
+  "threshold": 0.88,
+  "max_iterations": 20,
+  "actions": [
+    { "type": "click_match", "remark": "点击当前命中的按钮" },
+    { "type": "wait", "seconds": 1, "remark": "等待界面刷新" }
+  ]
+}
+```
+
+- 先识别一次图片；命中时执行 `actions`，执行完再重新识别，形成 while 循环
+- 某次识别不到图片时结束循环，继续执行后面的动作
+- `actions` (array, 必填): 循环体；也兼容 `then_actions`
+- `max_iterations` (number, 可选，默认 `100`): 最大循环次数；`0` 跳过，`-1` 无限循环
+- 图像匹配字段与 `if_image` / `find_image_click` 一致，支持 `template`、`templates`、`threshold`、`region` 等
+- 每次条件判断只截取一帧，不会使用 `timeout_sec` 等待图片出现；需要等待请在循环体里放 `wait`
+- `match_profile` (string, 可选，默认 `balanced`): 需要更严格的多帧稳定判断时可设为 `accurate`
+- 循环体内可以使用 `click_match` 点击当前这次判断命中的目标
+- 达到 `max_iterations` 后停止并继续执行后续动作
 
 ### 3.7 find_text_click
 

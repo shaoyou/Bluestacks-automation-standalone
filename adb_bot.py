@@ -3480,6 +3480,63 @@ def execute_if_image(ctx: RunContext, action: Dict[str, Any]) -> None:
         execute_actions(ctx, else_actions)
 
 
+def execute_while_image(ctx: RunContext, action: Dict[str, Any]) -> None:
+    actions = action.get("actions", action.get("then_actions", []))
+    if not isinstance(actions, list):
+        raise BotError("while_image 'actions' must be an array")
+    raw_limit = action.get("max_iterations", action.get("count", 100))
+    try:
+        max_iterations = int(raw_limit)
+    except (TypeError, ValueError):
+        raise BotError(f"while_image 'max_iterations' must be an integer, got {raw_limit!r}")
+    if max_iterations == 0:
+        clear_if_image_match(ctx)
+        log(with_action_remark("while_image skipped (max_iterations=0)", action))
+        return
+
+    limit_label = "infinite" if max_iterations < 0 else str(max_iterations)
+    log(with_action_remark(f"while_image start max_iterations={limit_label}", action))
+    clear_if_image_match(ctx)
+    iteration = 0
+    try:
+        while max_iterations < 0 or iteration < max_iterations:
+            check_stop(ctx)
+            # 条件判断只取一帧；不要复用 timeout_sec 等待图片出现。
+            check_action = dict(action)
+            check_action["timeout_sec"] = 0
+            check_action["max_attempts"] = 1
+            result = perform_find_image(
+                ctx,
+                check_action,
+                "while_image",
+                matched_status="while_true",
+                matched_note="while_image condition matched",
+                timeout_status="while_false",
+                timeout_note="while_image condition not matched",
+                timeout_log_suffix="",
+                raise_on_timeout=False,
+            )
+            if result.get("dry_run"):
+                log(with_action_remark("while_image dry-run: condition evaluated in preview only, actions skipped", action))
+                return
+            if not result.get("matched"):
+                log(with_action_remark(f"while_image condition false; stop after {iteration} iteration(s)", action))
+                return
+            iteration += 1
+            remember_if_image_match(ctx, action, result)
+            template_label = getattr(result["template_path"], "name", str(result["template_path"]))
+            log(
+                with_action_remark(
+                    f"while_image iteration {iteration}/{limit_label} matched '{template_label}', execute actions",
+                    action,
+                )
+            )
+            execute_actions(ctx, actions)
+        log(with_action_remark(f"while_image reached max_iterations={max_iterations}; stop", action))
+    finally:
+        clear_if_image_match(ctx)
+
+
 def background_check_match(
     ctx: RunContext,
     screenshot: Image.Image,
@@ -5462,6 +5519,8 @@ def execute_action(ctx: RunContext, action: Dict[str, Any]) -> None:
         execute_if_text(ctx, action)
     elif action_type == "if_image":
         execute_if_image(ctx, action)
+    elif action_type == "while_image":
+        execute_while_image(ctx, action)
     elif action_type == "if_red_light":
         execute_if_red_light(ctx, action)
     elif action_type == "resolve_red_draw_result":
