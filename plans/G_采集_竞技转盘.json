@@ -2,7 +2,7 @@
     "actions": [
         {
             "actions": [
-                
+
                 {
                     "type": "joystick",
                     "x": 540,
@@ -23,14 +23,14 @@
                 },
                 {
                     "type": "wait",
-                    "seconds": 10,
+                    "seconds": "${GATHER_DURATION}",
                     "remark": "等待10秒"
                 }, {
                     "type": "joystick",
                     "x": 540,
                     "y": 1720,
                     "angle": 20,
-                    "seconds": 10,
+                    "seconds": "10",
                     "distance": 180,
                     "remark": "120度2秒"
                 }, {
@@ -44,7 +44,7 @@
                 },
 {
                     "type": "wait",
-                    "seconds": 10,
+                    "seconds": "${GATHER_DURATION}",
                     "remark": "等待10秒"
                 },
 {
@@ -76,7 +76,7 @@
                 },
 {
                     "type": "wait",
-                    "seconds": 10,
+                    "seconds": "${GATHER_DURATION}",
                     "remark": "等待10秒"
                 },
 
@@ -125,7 +125,7 @@
                         }
                     ]
                 },
-                
+
                 {
                     "remark": "点击传送阵",
                     "type": "click",
@@ -181,10 +181,10 @@
                         }
                     ]
                 },
-                
-                
-                
-                
+
+
+
+
                 {
                     "type": "joystick",
                     "x": 540,
@@ -204,10 +204,10 @@
                 },
                 {
                     "type": "wait",
-                    "seconds": 10,
+                    "seconds": "${GATHER_DURATION}",
                     "remark": "等待10秒"
                 },
-                
+
                 {
                     "remark": "点击回城",
                     "type": "click",
@@ -335,7 +335,7 @@
                   "remark": "135度5.5秒"
                 },
 {
-                    "seconds": 10,
+                    "seconds": "${GATHER_DURATION}",
                     "type": "wait"
                 },
                 {
@@ -343,7 +343,7 @@
                   "x": 540,
                   "y": 1720,
                   "angle": -40,
-                  "seconds": 10,
+                  "seconds": "10",
                   "distance": 180,
                   "remark": "-30度12秒"
                 },{
@@ -355,10 +355,10 @@
                   "distance": 180,
                   "remark": "0度2秒"
                 },{
-                    "seconds": 10,
+                    "seconds": "${GATHER_DURATION}",
                     "type": "wait"
                 },
-               
+
 {
                     "remark": "点击回城",
                     "type": "click",
@@ -406,7 +406,7 @@
                 }
 
 ,
-                
+
                 {
                     "remark": "点击传送阵",
                     "type": "click",
@@ -462,10 +462,10 @@
                         }
                     ]
                 },
-                
-                
-                
-                
+
+
+
+
                 {
                     "type": "joystick",
                     "x": 540,
@@ -501,7 +501,7 @@
                   "distance": 180,
                   "remark": "-155度3秒"
                 },
-               
+
 {
                     "remark": "点击回城",
                     "type": "click",
@@ -560,6 +560,11 @@
             "name": "EXEC_CYCLE_DAYS",
             "note": "计划组默认执行周期（天）",
             "value": "1"
+        },
+        {
+            "name": "GATHER_DURATION",
+            "note": "采集时长（秒）",
+            "value": "12"
         }
     ]
 }

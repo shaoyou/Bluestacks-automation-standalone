@@ -1,0 +1,79 @@
+{
+  "actions": [
+    {
+      "actions": [
+        {
+          "type": "loop",
+          "count": "${ARENA_ATTACK_COUNT}",
+          "remark": "按变量重复竞技场进攻",
+          "actions": [
+            {
+              "type": "click",
+              "x": 853,
+              "y": 1422,
+              "remark": "点击进攻",
+              "resolution_overrides": [
+                {
+                  "width": 1216,
+                  "height": 2688,
+                  "x": 961,
+                  "y": 2077
+                }
+              ]
+            },
+            {
+              "type": "if_image",
+              "template": "../image_templates/jjc_result.png",
+              "match_profile": "accurate",
+              "threshold": 0.92,
+              "timeout_sec": 15,
+              "interval_sec": 0.6,
+              "confirm_attempts": 2,
+              "confirm_interval_sec": 0.15,
+              "region": {
+                "x": 0,
+                "y": 0,
+                "width": 1080,
+                "height": 1920
+              },
+              "remark": "if_image: jjc_result.png",
+              "then_actions": [
+                {
+                  "type": "click",
+                  "x": 717,
+                  "y": 931,
+                  "remark": "点击(717,931)"
+                }
+              ],
+              "else_actions": [
+                {
+                  "type": "click",
+                  "x": 717,
+                  "y": 931,
+                  "remark": "点击(717,931)"
+                }
+              ]
+            },
+            {
+              "type": "wait",
+              "seconds": 6,
+              "remark": "等待6秒"
+            }
+          ]
+        }
+      ],
+      "count": 1,
+      "type": "loop"
+    }
+  ],
+  "device": "127.0.0.1:5555",
+  "jitter_px": 3,
+  "max_runtime_sec": 0,
+  "variables": [
+    {
+      "name": "ARENA_ATTACK_COUNT",
+      "value": "100",
+      "note": "竞技场进攻次数，默认6次"
+    }
+  ]
+}
