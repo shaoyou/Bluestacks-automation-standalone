@@ -158,17 +158,26 @@ export function QueueGroupPage(props: SharedProps) {
       const status = states[group.id]?.status;
       return status === "running" || status === "stopping";
     };
+    const lastRunTime = (group: QueueGroup) => {
+      if (!group.lastRunAt) return 0;
+      const timestamp = Date.parse(group.lastRunAt);
+      return Number.isFinite(timestamp) ? timestamp : 0;
+    };
     return [...groups].sort((left, right) => {
       const leftPinned = left.pinned === true;
       const rightPinned = right.pinned === true;
-      // Pinned groups always stay on top; point 2 (running first) only applies
-      // to the rest of the list.
+      // Pinned groups always stay on top.
       if (leftPinned !== rightPinned) return leftPinned ? -1 : 1;
       if (leftPinned) return 0;
+
       const leftRunning = isRunning(left);
       const rightRunning = isRunning(right);
+      // Running groups stay above all non-running groups.
       if (leftRunning !== rightRunning) return leftRunning ? -1 : 1;
-      return 0;
+      if (leftRunning) return 0;
+
+      // Among idle, non-pinned groups, show the most recently run first.
+      return lastRunTime(right) - lastRunTime(left);
     });
   }, [groups, states]);
   const licenseFree = props.license?.tier !== "pro" || !props.license?.valid;
@@ -541,13 +550,15 @@ export function QueueGroupPage(props: SharedProps) {
             <label>某项失败时<select value={draft.onError} onChange={(event) => { setEditorError(""); setDraft({ ...draft, onError: event.target.value === "stop" ? "stop" : "continue" }); }}><option value="continue">跳过并继续下一项</option><option value="stop">停止整个队列</option></select></label>
             <Toggle label="整队循环（最后一项跑完回到第一项）" checked={draft.repeat} onChange={(repeat) => { setEditorError(""); setDraft({ ...draft, repeat }); }} />
           </div>
+        </div>
+        <footer className="queue-editor-footer">
           {editorError && <p className="queue-editor-error" role="alert">{editorError}</p>}
           <div className="queue-editor-actions">
             {draft.id && <button className="button quiet danger queue-delete-button" onClick={() => { if (draft.id) void deleteGroup(draft.id, draft.name); }}><Trash2 size={15} />删除计划组</button>}
             <button className="button secondary" onClick={closeEditor}>取消</button>
             <button className="button primary" onClick={() => void saveDraft()}><Save size={15} />保存计划组</button>
           </div>
-        </div>
+        </footer>
       </section>
     </div>}
     {groups.length === 0 && !draft && <p className="empty-note padded-note">还没有计划组，点击右上角“新建计划组”创建：命名 → 勾选脚本 → 调整顺序 → 保存。</p>}
