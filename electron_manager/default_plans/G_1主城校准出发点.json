@@ -86,8 +86,8 @@
                 },
                 {
                     "type": "click",
-                    "x": 537,
-                    "y": 699,
+                    "x": 553,
+                    "y": 681,
                     "remark": "点击 传送",
                     "resolution_overrides": [
                         {
