@@ -52,27 +52,9 @@
           "x": 540,
           "y": 1720,
           "angle": 110,
-          "seconds": 2.8,
-          "distance": 180,
-          "remark": "30度2秒"
-        },
-        {
-          "type": "joystick",
-          "x": 540,
-          "y": 1720,
-          "angle": 30,
           "seconds": 3,
           "distance": 180,
-          "remark": "30度2秒"
-        },
-        {
-          "type": "joystick",
-          "x": 540,
-          "y": 1720,
-          "angle": 90,
-          "seconds": 2,
-          "distance": 180,
-          "remark": "60度3秒"
+          "remark": "110度3秒"
         },
         {
           "type": "wait",
@@ -764,7 +746,7 @@
     {
       "name": "GATHER_DURATION",
       "note": "采集时长（秒）",
-      "value": "12"
+      "value": "15"
     }
   ]
 }
