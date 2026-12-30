@@ -1,0 +1,1580 @@
+{
+  "screen_size": {
+    "width": 1080,
+    "height": 1920
+  },
+  "jitter_px": 2,
+  "max_runtime_sec": 0,
+  "variables": [
+    {
+      "name": "PRIMARY_SEED",
+      "value": "白菜",
+      "note": "主种子：白萝卜 / 胡萝卜 / 白菜 / 大蒜 / 白花 / 黄花（只改这一个即可）"
+    }
+  ],
+  "actions": [
+    {
+      "type": "loop",
+      "count": -1,
+      "remark": "农场收菜种植+抢红包主循环：后台监控农田气泡→发现气泡时在抢红包轮边界暂停，执行一轮收菜/锄地/播种后继续抢红包",
+      "actions": [
+        {
+          "type": "background_check",
+          "command": "start",
+          "remark": "后台监控农田气泡(farm_icon_04/05/01)，发现后置命中标志；命中前主线程继续抢红包",
+          "templates": [
+            "../image_templates/items/farm_icon_04.png",
+            "../image_templates/items/farm_icon_05.png",
+            "../image_templates/items/farm_icon_01.png"
+          ],
+          "template_is_device_pixels": true,
+          "scales": [
+            1.1,
+            1.2,
+            1.3,
+            1.4,
+            1.5,
+            1.6,
+            1.7
+          ],
+          "threshold": 0.85,
+          "match_profile": "balanced",
+          "interval_sec": 0.8,
+          "region": {
+            "x": 0,
+            "y": 450,
+            "width": 950,
+            "height": 1100
+          },
+          "save_debug": false
+        },
+        {
+          "type": "grab_loop",
+          "count": 10,
+          "watch_hit": true,
+          "remark": "抢红包爆发期(10轮约9秒)：连续点击左下角红包并点开；后台命中农田气泡后在本轮结束处提前停止",
+          "actions": [
+            {
+              "remark": "点击左下角红包",
+              "type": "click",
+              "x": 92,
+              "y": 1329
+            },
+            {
+              "remark": "等待0.31秒",
+              "seconds": 0.31,
+              "type": "wait"
+            },
+            {
+              "remark": "点击开",
+              "type": "click",
+              "x": 550,
+              "y": 900
+            },
+            {
+              "remark": "等待0.1秒",
+              "seconds": 0.1,
+              "type": "wait"
+            },
+            {
+              "remark": "点击开",
+              "type": "click",
+              "x": 550,
+              "y": 900
+            },
+            {
+              "remark": "等待0.1秒",
+              "seconds": 0.1,
+              "type": "wait"
+            },
+            {
+              "remark": "点击开",
+              "type": "click",
+              "x": 550,
+              "y": 900
+            },
+            {
+              "remark": "等待0.1秒",
+              "seconds": 0.1,
+              "type": "wait"
+            }
+          ]
+        },
+        {
+          "type": "if_background_hit",
+          "remark": "后台命中农田气泡：暂停抢红包，执行农场收菜+锄地+播种一轮；无命中则继续下一轮抢红包",
+          "then_actions": [
+            {
+              "type": "log",
+              "message": "农场收菜+种植开始：请先停在农场界面（能看到作物/农田气泡）"
+            },
+            {
+              "type": "while_image",
+              "template": "../image_templates/items/farm_icon_04.png",
+              "region": {
+                "x": 0,
+                "y": 450,
+                "width": 950,
+                "height": 1100
+              },
+              "scales": [
+                1.0,
+                1.1,
+                1.2,
+                1.3,
+                1.4,
+                1.5,
+                1.6,
+                1.7
+              ],
+              "threshold": 0.85,
+              "match_profile": "balanced",
+              "template_is_device_pixels": true,
+              "remark": "1) 循环收菜：点击所有 farm_icon_04 气泡",
+              "max_iterations": 12,
+              "max_candidates": 6,
+              "actions": [
+                {
+                  "type": "click_match",
+                  "remark": "点击收菜手套气泡"
+                },
+                {
+                  "type": "wait",
+                  "seconds": 1.0
+                }
+              ]
+            },
+            {
+              "type": "wait",
+              "seconds": 0.8
+            },
+            {
+              "type": "click",
+              "x": 580,
+              "y": 1393,
+              "remark": "点击(653,1950),关闭弹窗"
+            },
+            {
+              "type": "while_image",
+              "template": "../image_templates/items/farm_icon_05.png",
+              "region": {
+                "x": 0,
+                "y": 450,
+                "width": 950,
+                "height": 1100
+              },
+              "scales": [
+                1.0,
+                1.1,
+                1.2,
+                1.3,
+                1.4,
+                1.5,
+                1.6,
+                1.7
+              ],
+              "threshold": 0.85,
+              "match_profile": "balanced",
+              "template_is_device_pixels": true,
+              "remark": "2) 锄地：点击 farm_icon_05 气泡，锄地弹窗点 + 和 使用",
+              "max_iterations": 3,
+              "max_candidates": 6,
+              "actions": [
+                {
+                  "type": "click_match",
+                  "remark": "点击锄地镐头气泡打开锄地弹窗"
+                },
+                {
+                  "type": "wait",
+                  "seconds": 1.3
+                },
+                {
+                  "type": "if_image",
+                  "template": "../image_templates/farm/hoe_dialog_title.png",
+                  "region": {
+                    "x": 0,
+                    "y": 0,
+                    "width": 1080,
+                    "height": 1920
+                  },
+                  "scales": [
+                    0.65,
+                    0.7,
+                    0.75,
+                    0.8,
+                    0.85,
+                    0.9,
+                    0.95,
+                    1.0
+                  ],
+                  "threshold": 0.78,
+                  "match_profile": "balanced",
+                  "template_is_device_pixels": true,
+                  "remark": "确认锄地弹窗已打开",
+                  "timeout_sec": 0.6,
+                  "interval_sec": 0.25,
+                  "max_attempts": 1,
+                  "then_actions": [
+                    {
+                      "type": "if_image",
+                      "template": "../image_templates/farm/plus_button.png",
+                      "region": {
+                        "x": 0,
+                        "y": 0,
+                        "width": 1080,
+                        "height": 1920
+                      },
+                      "scales": [
+                        0.65,
+                        0.7,
+                        0.75,
+                        0.8,
+                        0.85,
+                        0.9,
+                        0.95,
+                        1.0
+                      ],
+                      "threshold": 0.8,
+                      "match_profile": "balanced",
+                      "template_is_device_pixels": true,
+                      "remark": "识别锄地弹窗的 + 按钮",
+                      "timeout_sec": 0.5,
+                      "interval_sec": 0.25,
+                      "max_attempts": 1,
+                      "then_actions": [
+                        {
+                          "type": "loop",
+                          "count": 5,
+                          "remark": "点击 + 将锄地数量拉满",
+                          "actions": [
+                            {
+                              "type": "click_match",
+                              "remark": "点击锄地 + 按钮"
+                            },
+                            {
+                              "type": "wait",
+                              "seconds": 0.12
+                            }
+                          ]
+                        }
+                      ],
+                      "else_actions": [
+                        {
+                          "type": "log",
+                          "message": "未识别到锄地 + 按钮"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "find_image_click",
+                      "template": "../image_templates/farm/use_text.png",
+                      "region": {
+                        "x": 0,
+                        "y": 0,
+                        "width": 1080,
+                        "height": 1920
+                      },
+                      "scales": [
+                        0.65,
+                        0.7,
+                        0.75,
+                        0.8,
+                        0.85,
+                        0.9,
+                        0.95,
+                        1.0
+                      ],
+                      "threshold": 0.8,
+                      "match_profile": "balanced",
+                      "template_is_device_pixels": true,
+                      "remark": "点击使用按钮锄地",
+                      "timeout_sec": 1.2,
+                      "interval_sec": 0.3,
+                      "max_attempts": 1
+                    },
+                    {
+                      "type": "wait",
+                      "seconds": 1.5
+                    },
+                    {
+                      "type": "if_image",
+                      "template": "../image_templates/farm/hoe_dialog_title.png",
+                      "region": {
+                        "x": 0,
+                        "y": 0,
+                        "width": 1080,
+                        "height": 1920
+                      },
+                      "scales": [
+                        0.65,
+                        0.7,
+                        0.75,
+                        0.8,
+                        0.85,
+                        0.9,
+                        0.95,
+                        1.0
+                      ],
+                      "threshold": 0.78,
+                      "match_profile": "balanced",
+                      "template_is_device_pixels": true,
+                      "remark": "锄地弹窗未关闭时返回",
+                      "timeout_sec": 0.5,
+                      "interval_sec": 0.25,
+                      "max_attempts": 1,
+                      "then_actions": [
+                        {
+                          "type": "click",
+                          "x": 540,
+                          "y": 1679,
+                          "remark": "点击空白区域关闭弹窗"
+                        }
+                      ]
+                    }
+                  ],
+                  "else_actions": [
+                    {
+                      "type": "log",
+                      "message": "锄地弹窗未出现，跳过本次锄地"
+                    }
+                  ]
+                },
+                {
+                  "type": "wait",
+                  "seconds": 0.8
+                }
+              ]
+            },
+            {
+              "type": "wait",
+              "seconds": 0.8
+            },
+            {
+              "type": "while_image",
+              "template": "../image_templates/items/farm_icon_01.png",
+              "region": {
+                "x": 0,
+                "y": 450,
+                "width": 950,
+                "height": 1100
+              },
+              "scales": [
+                1.0,
+                1.1,
+                1.2,
+                1.3,
+                1.4,
+                1.5,
+                1.6,
+                1.7
+              ],
+              "threshold": 0.85,
+              "match_profile": "balanced",
+              "template_is_device_pixels": true,
+              "remark": "3) 播种：点击 farm_icon_01 气泡，优先主种子，用完自动尝试其他种子",
+              "max_iterations": 6,
+              "max_candidates": 6,
+              "actions": [
+                {
+                  "type": "click_match",
+                  "remark": "点击播种木桶气泡打开种子背包"
+                },
+                {
+                  "type": "wait",
+                  "seconds": 1.3
+                },
+                {
+                  "type": "find_image_click",
+                  "template": "../image_templates/farm/reset_text.png",
+                  "region": {
+                    "x": 0,
+                    "y": 0,
+                    "width": 1080,
+                    "height": 1920
+                  },
+                  "scales": [
+                    0.65,
+                    0.7,
+                    0.75,
+                    0.8,
+                    0.85,
+                    0.9,
+                    0.95,
+                    1.0
+                  ],
+                  "threshold": 0.8,
+                  "match_profile": "balanced",
+                  "template_is_device_pixels": true,
+                  "remark": "点击重置清空上一次选择",
+                  "timeout_sec": 0.8,
+                  "interval_sec": 0.3,
+                  "max_attempts": 1
+                },
+                {
+                  "type": "wait",
+                  "seconds": 0.4
+                },
+                {
+                  "type": "if_image",
+                  "template": "../image_templates/farm/seeds_click/${PRIMARY_SEED}.png",
+                  "region": {
+                    "x": 0,
+                    "y": 0,
+                    "width": 1080,
+                    "height": 1920
+                  },
+                  "scales": [
+                    0.7,
+                    0.75,
+                    0.8,
+                    0.85,
+                    0.9,
+                    0.95,
+                    1.0
+                  ],
+                  "threshold": 0.82,
+                  "match_profile": "balanced",
+                  "template_is_device_pixels": true,
+                  "remark": "识别种子模板: 主种子",
+                  "timeout_sec": 0.5,
+                  "interval_sec": 0.25,
+                  "max_attempts": 1,
+                  "then_actions": [
+                    {
+                      "type": "loop",
+                      "count": 5,
+                      "remark": "将主种子数量点到最大（自动封顶）",
+                      "actions": [
+                        {
+                          "type": "click_match",
+                          "remark": "点击主种子的 + 按钮（模板中心即 + 按钮）"
+                        },
+                        {
+                          "type": "wait",
+                          "seconds": 0.12
+                        }
+                      ]
+                    },
+                    {
+                      "type": "find_image_click",
+                      "template": "../image_templates/farm/use_text.png",
+                      "region": {
+                        "x": 0,
+                        "y": 0,
+                        "width": 1080,
+                        "height": 1920
+                      },
+                      "scales": [
+                        0.65,
+                        0.7,
+                        0.75,
+                        0.8,
+                        0.85,
+                        0.9,
+                        0.95,
+                        1.0
+                      ],
+                      "threshold": 0.8,
+                      "match_profile": "balanced",
+                      "template_is_device_pixels": true,
+                      "remark": "点击使用按钮，尝试种植主种子",
+                      "timeout_sec": 0.8,
+                      "interval_sec": 0.3,
+                      "max_attempts": 1
+                    },
+                    {
+                      "type": "wait",
+                      "seconds": 1.5
+                    },
+                    {
+                      "type": "if_image",
+                      "template": "../image_templates/farm/seed_dialog_title.png",
+                      "region": {
+                        "x": 0,
+                        "y": 0,
+                        "width": 1080,
+                        "height": 1920
+                      },
+                      "scales": [
+                        0.65,
+                        0.7,
+                        0.75,
+                        0.8,
+                        0.85,
+                        0.9,
+                        0.95,
+                        1.0
+                      ],
+                      "threshold": 0.78,
+                      "match_profile": "balanced",
+                      "template_is_device_pixels": true,
+                      "remark": "检查种子背包弹窗是否仍然打开",
+                      "timeout_sec": 0.5,
+                      "interval_sec": 0.25,
+                      "max_attempts": 1,
+                      "then_actions": [
+                        {
+                          "type": "log",
+                          "message": "主种子 不可用或被锁定",
+                          "remark": "主种子 种植失败"
+                        },
+                        {
+                          "type": "find_image_click",
+                          "template": "../image_templates/farm/reset_text.png",
+                          "region": {
+                            "x": 0,
+                            "y": 0,
+                            "width": 1080,
+                            "height": 1920
+                          },
+                          "scales": [
+                            0.65,
+                            0.7,
+                            0.75,
+                            0.8,
+                            0.85,
+                            0.9,
+                            0.95,
+                            1.0
+                          ],
+                          "threshold": 0.8,
+                          "match_profile": "balanced",
+                          "template_is_device_pixels": true,
+                          "remark": "点击重置清空数量",
+                          "timeout_sec": 0.8,
+                          "interval_sec": 0.3,
+                          "max_attempts": 1
+                        },
+                        {
+                          "type": "wait",
+                          "seconds": 0.4
+                        }
+                      ],
+                      "else_actions": [
+                        {
+                          "type": "log",
+                          "message": "主种子 种植成功",
+                          "remark": "主种子 成功"
+                        }
+                      ]
+                    }
+                  ],
+                  "else_actions": [
+                    {
+                      "type": "log",
+                      "message": "当前种子背包中未识别到主种子，跳过该种子",
+                      "remark": "主种子 未匹配"
+                    }
+                  ]
+                },
+                {
+                  "type": "if_image",
+                  "template": "../image_templates/farm/seed_dialog_title.png",
+                  "region": {
+                    "x": 0,
+                    "y": 0,
+                    "width": 1080,
+                    "height": 1920
+                  },
+                  "scales": [
+                    0.65,
+                    0.7,
+                    0.75,
+                    0.8,
+                    0.85,
+                    0.9,
+                    0.95,
+                    1.0
+                  ],
+                  "threshold": 0.78,
+                  "match_profile": "balanced",
+                  "template_is_device_pixels": true,
+                  "remark": "主种子未成功时，按顺序尝试其他种子",
+                  "timeout_sec": 0.5,
+                  "interval_sec": 0.25,
+                  "max_attempts": 1,
+                  "then_actions": [
+                    {
+                      "type": "if_image",
+                      "template": "../image_templates/farm/seeds_click/白萝卜.png",
+                      "region": {
+                        "x": 0,
+                        "y": 0,
+                        "width": 1080,
+                        "height": 1920
+                      },
+                      "scales": [
+                        0.7,
+                        0.75,
+                        0.8,
+                        0.85,
+                        0.9,
+                        0.95,
+                        1.0
+                      ],
+                      "threshold": 0.82,
+                      "match_profile": "balanced",
+                      "template_is_device_pixels": true,
+                      "remark": "识别种子模板: 白萝卜",
+                      "timeout_sec": 0.5,
+                      "interval_sec": 0.25,
+                      "max_attempts": 1,
+                      "then_actions": [
+                        {
+                          "type": "loop",
+                          "count": 5,
+                          "remark": "将白萝卜数量点到最大（自动封顶）",
+                          "actions": [
+                            {
+                              "type": "click_match",
+                              "remark": "点击白萝卜的 + 按钮（模板中心即 + 按钮）"
+                            },
+                            {
+                              "type": "wait",
+                              "seconds": 0.12
+                            }
+                          ]
+                        },
+                        {
+                          "type": "find_image_click",
+                          "template": "../image_templates/farm/use_text.png",
+                          "region": {
+                            "x": 0,
+                            "y": 0,
+                            "width": 1080,
+                            "height": 1920
+                          },
+                          "scales": [
+                            0.65,
+                            0.7,
+                            0.75,
+                            0.8,
+                            0.85,
+                            0.9,
+                            0.95,
+                            1.0
+                          ],
+                          "threshold": 0.8,
+                          "match_profile": "balanced",
+                          "template_is_device_pixels": true,
+                          "remark": "点击使用按钮，尝试种植白萝卜",
+                          "timeout_sec": 0.8,
+                          "interval_sec": 0.3,
+                          "max_attempts": 1
+                        },
+                        {
+                          "type": "wait",
+                          "seconds": 1.5
+                        },
+                        {
+                          "type": "if_image",
+                          "template": "../image_templates/farm/seed_dialog_title.png",
+                          "region": {
+                            "x": 0,
+                            "y": 0,
+                            "width": 1080,
+                            "height": 1920
+                          },
+                          "scales": [
+                            0.65,
+                            0.7,
+                            0.75,
+                            0.8,
+                            0.85,
+                            0.9,
+                            0.95,
+                            1.0
+                          ],
+                          "threshold": 0.78,
+                          "match_profile": "balanced",
+                          "template_is_device_pixels": true,
+                          "remark": "检查种子背包弹窗是否仍然打开",
+                          "timeout_sec": 0.5,
+                          "interval_sec": 0.25,
+                          "max_attempts": 1,
+                          "then_actions": [
+                            {
+                              "type": "log",
+                              "message": "白萝卜 不可用或被锁定",
+                              "remark": "白萝卜 种植失败"
+                            },
+                            {
+                              "type": "find_image_click",
+                              "template": "../image_templates/farm/reset_text.png",
+                              "region": {
+                                "x": 0,
+                                "y": 0,
+                                "width": 1080,
+                                "height": 1920
+                              },
+                              "scales": [
+                                0.65,
+                                0.7,
+                                0.75,
+                                0.8,
+                                0.85,
+                                0.9,
+                                0.95,
+                                1.0
+                              ],
+                              "threshold": 0.8,
+                              "match_profile": "balanced",
+                              "template_is_device_pixels": true,
+                              "remark": "点击重置清空数量",
+                              "timeout_sec": 0.8,
+                              "interval_sec": 0.3,
+                              "max_attempts": 1
+                            },
+                            {
+                              "type": "wait",
+                              "seconds": 0.4
+                            }
+                          ],
+                          "else_actions": [
+                            {
+                              "type": "log",
+                              "message": "白萝卜 种植成功",
+                              "remark": "白萝卜 成功"
+                            }
+                          ]
+                        }
+                      ],
+                      "else_actions": [
+                        {
+                          "type": "log",
+                          "message": "当前种子背包中未识别到白萝卜，跳过该种子",
+                          "remark": "白萝卜 未匹配"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "if_image",
+                      "template": "../image_templates/farm/seeds_click/胡萝卜.png",
+                      "region": {
+                        "x": 0,
+                        "y": 0,
+                        "width": 1080,
+                        "height": 1920
+                      },
+                      "scales": [
+                        0.7,
+                        0.75,
+                        0.8,
+                        0.85,
+                        0.9,
+                        0.95,
+                        1.0
+                      ],
+                      "threshold": 0.82,
+                      "match_profile": "balanced",
+                      "template_is_device_pixels": true,
+                      "remark": "识别种子模板: 胡萝卜",
+                      "timeout_sec": 0.5,
+                      "interval_sec": 0.25,
+                      "max_attempts": 1,
+                      "then_actions": [
+                        {
+                          "type": "loop",
+                          "count": 5,
+                          "remark": "将胡萝卜数量点到最大（自动封顶）",
+                          "actions": [
+                            {
+                              "type": "click_match",
+                              "remark": "点击胡萝卜的 + 按钮（模板中心即 + 按钮）"
+                            },
+                            {
+                              "type": "wait",
+                              "seconds": 0.12
+                            }
+                          ]
+                        },
+                        {
+                          "type": "find_image_click",
+                          "template": "../image_templates/farm/use_text.png",
+                          "region": {
+                            "x": 0,
+                            "y": 0,
+                            "width": 1080,
+                            "height": 1920
+                          },
+                          "scales": [
+                            0.65,
+                            0.7,
+                            0.75,
+                            0.8,
+                            0.85,
+                            0.9,
+                            0.95,
+                            1.0
+                          ],
+                          "threshold": 0.8,
+                          "match_profile": "balanced",
+                          "template_is_device_pixels": true,
+                          "remark": "点击使用按钮，尝试种植胡萝卜",
+                          "timeout_sec": 0.8,
+                          "interval_sec": 0.3,
+                          "max_attempts": 1
+                        },
+                        {
+                          "type": "wait",
+                          "seconds": 1.5
+                        },
+                        {
+                          "type": "if_image",
+                          "template": "../image_templates/farm/seed_dialog_title.png",
+                          "region": {
+                            "x": 0,
+                            "y": 0,
+                            "width": 1080,
+                            "height": 1920
+                          },
+                          "scales": [
+                            0.65,
+                            0.7,
+                            0.75,
+                            0.8,
+                            0.85,
+                            0.9,
+                            0.95,
+                            1.0
+                          ],
+                          "threshold": 0.78,
+                          "match_profile": "balanced",
+                          "template_is_device_pixels": true,
+                          "remark": "检查种子背包弹窗是否仍然打开",
+                          "timeout_sec": 0.5,
+                          "interval_sec": 0.25,
+                          "max_attempts": 1,
+                          "then_actions": [
+                            {
+                              "type": "log",
+                              "message": "胡萝卜 不可用或被锁定",
+                              "remark": "胡萝卜 种植失败"
+                            },
+                            {
+                              "type": "find_image_click",
+                              "template": "../image_templates/farm/reset_text.png",
+                              "region": {
+                                "x": 0,
+                                "y": 0,
+                                "width": 1080,
+                                "height": 1920
+                              },
+                              "scales": [
+                                0.65,
+                                0.7,
+                                0.75,
+                                0.8,
+                                0.85,
+                                0.9,
+                                0.95,
+                                1.0
+                              ],
+                              "threshold": 0.8,
+                              "match_profile": "balanced",
+                              "template_is_device_pixels": true,
+                              "remark": "点击重置清空数量",
+                              "timeout_sec": 0.8,
+                              "interval_sec": 0.3,
+                              "max_attempts": 1
+                            },
+                            {
+                              "type": "wait",
+                              "seconds": 0.4
+                            }
+                          ],
+                          "else_actions": [
+                            {
+                              "type": "log",
+                              "message": "胡萝卜 种植成功",
+                              "remark": "胡萝卜 成功"
+                            }
+                          ]
+                        }
+                      ],
+                      "else_actions": [
+                        {
+                          "type": "log",
+                          "message": "当前种子背包中未识别到胡萝卜，跳过该种子",
+                          "remark": "胡萝卜 未匹配"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "if_image",
+                      "template": "../image_templates/farm/seeds_click/白菜.png",
+                      "region": {
+                        "x": 0,
+                        "y": 0,
+                        "width": 1080,
+                        "height": 1920
+                      },
+                      "scales": [
+                        0.7,
+                        0.75,
+                        0.8,
+                        0.85,
+                        0.9,
+                        0.95,
+                        1.0
+                      ],
+                      "threshold": 0.82,
+                      "match_profile": "balanced",
+                      "template_is_device_pixels": true,
+                      "remark": "识别种子模板: 白菜",
+                      "timeout_sec": 0.5,
+                      "interval_sec": 0.25,
+                      "max_attempts": 1,
+                      "then_actions": [
+                        {
+                          "type": "loop",
+                          "count": 5,
+                          "remark": "将白菜数量点到最大（自动封顶）",
+                          "actions": [
+                            {
+                              "type": "click_match",
+                              "remark": "点击白菜的 + 按钮（模板中心即 + 按钮）"
+                            },
+                            {
+                              "type": "wait",
+                              "seconds": 0.12
+                            }
+                          ]
+                        },
+                        {
+                          "type": "find_image_click",
+                          "template": "../image_templates/farm/use_text.png",
+                          "region": {
+                            "x": 0,
+                            "y": 0,
+                            "width": 1080,
+                            "height": 1920
+                          },
+                          "scales": [
+                            0.65,
+                            0.7,
+                            0.75,
+                            0.8,
+                            0.85,
+                            0.9,
+                            0.95,
+                            1.0
+                          ],
+                          "threshold": 0.8,
+                          "match_profile": "balanced",
+                          "template_is_device_pixels": true,
+                          "remark": "点击使用按钮，尝试种植白菜",
+                          "timeout_sec": 0.8,
+                          "interval_sec": 0.3,
+                          "max_attempts": 1
+                        },
+                        {
+                          "type": "wait",
+                          "seconds": 1.5
+                        },
+                        {
+                          "type": "if_image",
+                          "template": "../image_templates/farm/seed_dialog_title.png",
+                          "region": {
+                            "x": 0,
+                            "y": 0,
+                            "width": 1080,
+                            "height": 1920
+                          },
+                          "scales": [
+                            0.65,
+                            0.7,
+                            0.75,
+                            0.8,
+                            0.85,
+                            0.9,
+                            0.95,
+                            1.0
+                          ],
+                          "threshold": 0.78,
+                          "match_profile": "balanced",
+                          "template_is_device_pixels": true,
+                          "remark": "检查种子背包弹窗是否仍然打开",
+                          "timeout_sec": 0.5,
+                          "interval_sec": 0.25,
+                          "max_attempts": 1,
+                          "then_actions": [
+                            {
+                              "type": "log",
+                              "message": "白菜 不可用或被锁定",
+                              "remark": "白菜 种植失败"
+                            },
+                            {
+                              "type": "find_image_click",
+                              "template": "../image_templates/farm/reset_text.png",
+                              "region": {
+                                "x": 0,
+                                "y": 0,
+                                "width": 1080,
+                                "height": 1920
+                              },
+                              "scales": [
+                                0.65,
+                                0.7,
+                                0.75,
+                                0.8,
+                                0.85,
+                                0.9,
+                                0.95,
+                                1.0
+                              ],
+                              "threshold": 0.8,
+                              "match_profile": "balanced",
+                              "template_is_device_pixels": true,
+                              "remark": "点击重置清空数量",
+                              "timeout_sec": 0.8,
+                              "interval_sec": 0.3,
+                              "max_attempts": 1
+                            },
+                            {
+                              "type": "wait",
+                              "seconds": 0.4
+                            }
+                          ],
+                          "else_actions": [
+                            {
+                              "type": "log",
+                              "message": "白菜 种植成功",
+                              "remark": "白菜 成功"
+                            }
+                          ]
+                        }
+                      ],
+                      "else_actions": [
+                        {
+                          "type": "log",
+                          "message": "当前种子背包中未识别到白菜，跳过该种子",
+                          "remark": "白菜 未匹配"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "if_image",
+                      "template": "../image_templates/farm/seeds_click/大蒜.png",
+                      "region": {
+                        "x": 0,
+                        "y": 0,
+                        "width": 1080,
+                        "height": 1920
+                      },
+                      "scales": [
+                        0.7,
+                        0.75,
+                        0.8,
+                        0.85,
+                        0.9,
+                        0.95,
+                        1.0
+                      ],
+                      "threshold": 0.82,
+                      "match_profile": "balanced",
+                      "template_is_device_pixels": true,
+                      "remark": "识别种子模板: 大蒜",
+                      "timeout_sec": 0.5,
+                      "interval_sec": 0.25,
+                      "max_attempts": 1,
+                      "then_actions": [
+                        {
+                          "type": "loop",
+                          "count": 5,
+                          "remark": "将大蒜数量点到最大（自动封顶）",
+                          "actions": [
+                            {
+                              "type": "click_match",
+                              "remark": "点击大蒜的 + 按钮（模板中心即 + 按钮）"
+                            },
+                            {
+                              "type": "wait",
+                              "seconds": 0.12
+                            }
+                          ]
+                        },
+                        {
+                          "type": "find_image_click",
+                          "template": "../image_templates/farm/use_text.png",
+                          "region": {
+                            "x": 0,
+                            "y": 0,
+                            "width": 1080,
+                            "height": 1920
+                          },
+                          "scales": [
+                            0.65,
+                            0.7,
+                            0.75,
+                            0.8,
+                            0.85,
+                            0.9,
+                            0.95,
+                            1.0
+                          ],
+                          "threshold": 0.8,
+                          "match_profile": "balanced",
+                          "template_is_device_pixels": true,
+                          "remark": "点击使用按钮，尝试种植大蒜",
+                          "timeout_sec": 0.8,
+                          "interval_sec": 0.3,
+                          "max_attempts": 1
+                        },
+                        {
+                          "type": "wait",
+                          "seconds": 1.5
+                        },
+                        {
+                          "type": "if_image",
+                          "template": "../image_templates/farm/seed_dialog_title.png",
+                          "region": {
+                            "x": 0,
+                            "y": 0,
+                            "width": 1080,
+                            "height": 1920
+                          },
+                          "scales": [
+                            0.65,
+                            0.7,
+                            0.75,
+                            0.8,
+                            0.85,
+                            0.9,
+                            0.95,
+                            1.0
+                          ],
+                          "threshold": 0.78,
+                          "match_profile": "balanced",
+                          "template_is_device_pixels": true,
+                          "remark": "检查种子背包弹窗是否仍然打开",
+                          "timeout_sec": 0.5,
+                          "interval_sec": 0.25,
+                          "max_attempts": 1,
+                          "then_actions": [
+                            {
+                              "type": "log",
+                              "message": "大蒜 不可用或被锁定",
+                              "remark": "大蒜 种植失败"
+                            },
+                            {
+                              "type": "find_image_click",
+                              "template": "../image_templates/farm/reset_text.png",
+                              "region": {
+                                "x": 0,
+                                "y": 0,
+                                "width": 1080,
+                                "height": 1920
+                              },
+                              "scales": [
+                                0.65,
+                                0.7,
+                                0.75,
+                                0.8,
+                                0.85,
+                                0.9,
+                                0.95,
+                                1.0
+                              ],
+                              "threshold": 0.8,
+                              "match_profile": "balanced",
+                              "template_is_device_pixels": true,
+                              "remark": "点击重置清空数量",
+                              "timeout_sec": 0.8,
+                              "interval_sec": 0.3,
+                              "max_attempts": 1
+                            },
+                            {
+                              "type": "wait",
+                              "seconds": 0.4
+                            }
+                          ],
+                          "else_actions": [
+                            {
+                              "type": "log",
+                              "message": "大蒜 种植成功",
+                              "remark": "大蒜 成功"
+                            }
+                          ]
+                        }
+                      ],
+                      "else_actions": [
+                        {
+                          "type": "log",
+                          "message": "当前种子背包中未识别到大蒜，跳过该种子",
+                          "remark": "大蒜 未匹配"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "if_image",
+                      "template": "../image_templates/farm/seeds_click/白花.png",
+                      "region": {
+                        "x": 0,
+                        "y": 0,
+                        "width": 1080,
+                        "height": 1920
+                      },
+                      "scales": [
+                        0.7,
+                        0.75,
+                        0.8,
+                        0.85,
+                        0.9,
+                        0.95,
+                        1.0
+                      ],
+                      "threshold": 0.82,
+                      "match_profile": "balanced",
+                      "template_is_device_pixels": true,
+                      "remark": "识别种子模板: 白花",
+                      "timeout_sec": 0.5,
+                      "interval_sec": 0.25,
+                      "max_attempts": 1,
+                      "then_actions": [
+                        {
+                          "type": "loop",
+                          "count": 5,
+                          "remark": "将白花数量点到最大（自动封顶）",
+                          "actions": [
+                            {
+                              "type": "click_match",
+                              "remark": "点击白花的 + 按钮（模板中心即 + 按钮）"
+                            },
+                            {
+                              "type": "wait",
+                              "seconds": 0.12
+                            }
+                          ]
+                        },
+                        {
+                          "type": "find_image_click",
+                          "template": "../image_templates/farm/use_text.png",
+                          "region": {
+                            "x": 0,
+                            "y": 0,
+                            "width": 1080,
+                            "height": 1920
+                          },
+                          "scales": [
+                            0.65,
+                            0.7,
+                            0.75,
+                            0.8,
+                            0.85,
+                            0.9,
+                            0.95,
+                            1.0
+                          ],
+                          "threshold": 0.8,
+                          "match_profile": "balanced",
+                          "template_is_device_pixels": true,
+                          "remark": "点击使用按钮，尝试种植白花",
+                          "timeout_sec": 0.8,
+                          "interval_sec": 0.3,
+                          "max_attempts": 1
+                        },
+                        {
+                          "type": "wait",
+                          "seconds": 1.5
+                        },
+                        {
+                          "type": "if_image",
+                          "template": "../image_templates/farm/seed_dialog_title.png",
+                          "region": {
+                            "x": 0,
+                            "y": 0,
+                            "width": 1080,
+                            "height": 1920
+                          },
+                          "scales": [
+                            0.65,
+                            0.7,
+                            0.75,
+                            0.8,
+                            0.85,
+                            0.9,
+                            0.95,
+                            1.0
+                          ],
+                          "threshold": 0.78,
+                          "match_profile": "balanced",
+                          "template_is_device_pixels": true,
+                          "remark": "检查种子背包弹窗是否仍然打开",
+                          "timeout_sec": 0.5,
+                          "interval_sec": 0.25,
+                          "max_attempts": 1,
+                          "then_actions": [
+                            {
+                              "type": "log",
+                              "message": "白花 不可用或被锁定",
+                              "remark": "白花 种植失败"
+                            },
+                            {
+                              "type": "find_image_click",
+                              "template": "../image_templates/farm/reset_text.png",
+                              "region": {
+                                "x": 0,
+                                "y": 0,
+                                "width": 1080,
+                                "height": 1920
+                              },
+                              "scales": [
+                                0.65,
+                                0.7,
+                                0.75,
+                                0.8,
+                                0.85,
+                                0.9,
+                                0.95,
+                                1.0
+                              ],
+                              "threshold": 0.8,
+                              "match_profile": "balanced",
+                              "template_is_device_pixels": true,
+                              "remark": "点击重置清空数量",
+                              "timeout_sec": 0.8,
+                              "interval_sec": 0.3,
+                              "max_attempts": 1
+                            },
+                            {
+                              "type": "wait",
+                              "seconds": 0.4
+                            }
+                          ],
+                          "else_actions": [
+                            {
+                              "type": "log",
+                              "message": "白花 种植成功",
+                              "remark": "白花 成功"
+                            }
+                          ]
+                        }
+                      ],
+                      "else_actions": [
+                        {
+                          "type": "log",
+                          "message": "当前种子背包中未识别到白花，跳过该种子",
+                          "remark": "白花 未匹配"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "if_image",
+                      "template": "../image_templates/farm/seeds_click/黄花.png",
+                      "region": {
+                        "x": 0,
+                        "y": 0,
+                        "width": 1080,
+                        "height": 1920
+                      },
+                      "scales": [
+                        0.7,
+                        0.75,
+                        0.8,
+                        0.85,
+                        0.9,
+                        0.95,
+                        1.0
+                      ],
+                      "threshold": 0.82,
+                      "match_profile": "balanced",
+                      "template_is_device_pixels": true,
+                      "remark": "识别种子模板: 黄花",
+                      "timeout_sec": 0.5,
+                      "interval_sec": 0.25,
+                      "max_attempts": 1,
+                      "then_actions": [
+                        {
+                          "type": "loop",
+                          "count": 5,
+                          "remark": "将黄花数量点到最大（自动封顶）",
+                          "actions": [
+                            {
+                              "type": "click_match",
+                              "remark": "点击黄花的 + 按钮（模板中心即 + 按钮）"
+                            },
+                            {
+                              "type": "wait",
+                              "seconds": 0.12
+                            }
+                          ]
+                        },
+                        {
+                          "type": "find_image_click",
+                          "template": "../image_templates/farm/use_text.png",
+                          "region": {
+                            "x": 0,
+                            "y": 0,
+                            "width": 1080,
+                            "height": 1920
+                          },
+                          "scales": [
+                            0.65,
+                            0.7,
+                            0.75,
+                            0.8,
+                            0.85,
+                            0.9,
+                            0.95,
+                            1.0
+                          ],
+                          "threshold": 0.8,
+                          "match_profile": "balanced",
+                          "template_is_device_pixels": true,
+                          "remark": "点击使用按钮，尝试种植黄花",
+                          "timeout_sec": 0.8,
+                          "interval_sec": 0.3,
+                          "max_attempts": 1
+                        },
+                        {
+                          "type": "wait",
+                          "seconds": 1.5
+                        },
+                        {
+                          "type": "if_image",
+                          "template": "../image_templates/farm/seed_dialog_title.png",
+                          "region": {
+                            "x": 0,
+                            "y": 0,
+                            "width": 1080,
+                            "height": 1920
+                          },
+                          "scales": [
+                            0.65,
+                            0.7,
+                            0.75,
+                            0.8,
+                            0.85,
+                            0.9,
+                            0.95,
+                            1.0
+                          ],
+                          "threshold": 0.78,
+                          "match_profile": "balanced",
+                          "template_is_device_pixels": true,
+                          "remark": "检查种子背包弹窗是否仍然打开",
+                          "timeout_sec": 0.5,
+                          "interval_sec": 0.25,
+                          "max_attempts": 1,
+                          "then_actions": [
+                            {
+                              "type": "log",
+                              "message": "黄花 不可用或被锁定",
+                              "remark": "黄花 种植失败"
+                            },
+                            {
+                              "type": "find_image_click",
+                              "template": "../image_templates/farm/reset_text.png",
+                              "region": {
+                                "x": 0,
+                                "y": 0,
+                                "width": 1080,
+                                "height": 1920
+                              },
+                              "scales": [
+                                0.65,
+                                0.7,
+                                0.75,
+                                0.8,
+                                0.85,
+                                0.9,
+                                0.95,
+                                1.0
+                              ],
+                              "threshold": 0.8,
+                              "match_profile": "balanced",
+                              "template_is_device_pixels": true,
+                              "remark": "点击重置清空数量",
+                              "timeout_sec": 0.8,
+                              "interval_sec": 0.3,
+                              "max_attempts": 1
+                            },
+                            {
+                              "type": "wait",
+                              "seconds": 0.4
+                            }
+                          ],
+                          "else_actions": [
+                            {
+                              "type": "log",
+                              "message": "黄花 种植成功",
+                              "remark": "黄花 成功"
+                            }
+                          ]
+                        }
+                      ],
+                      "else_actions": [
+                        {
+                          "type": "log",
+                          "message": "当前种子背包中未识别到黄花，跳过该种子",
+                          "remark": "黄花 未匹配"
+                        }
+                      ]
+                    }
+                  ],
+                  "else_actions": [
+                    {
+                      "type": "log",
+                      "message": "主种子种植成功，跳过备用种子"
+                    }
+                  ]
+                },
+                {
+                  "type": "wait",
+                  "seconds": 0.8
+                }
+              ]
+            },
+            {
+              "type": "if_image",
+              "template": "../image_templates/farm/seed_dialog_title.png",
+              "region": {
+                "x": 0,
+                "y": 0,
+                "width": 1080,
+                "height": 1920
+              },
+              "scales": [
+                0.65,
+                0.7,
+                0.75,
+                0.8,
+                0.85,
+                0.9,
+                0.95,
+                1.0
+              ],
+              "threshold": 0.78,
+              "match_profile": "balanced",
+              "template_is_device_pixels": true,
+              "remark": "如果最后种子背包还开着（所有种子都不可用），按返回关闭",
+              "timeout_sec": 0.5,
+              "interval_sec": 0.25,
+              "max_attempts": 1,
+              "then_actions": [
+                {
+                  "type": "click",
+                  "x": 540,
+                  "y": 1679,
+                  "remark": "点击空白区域关闭弹窗"
+                },
+                {
+                  "type": "log",
+                  "message": "所有种子都不可用/被锁定，已关闭种子背包"
+                }
+              ],
+              "else_actions": [
+                {
+                  "type": "log",
+                  "message": "农场收菜+种植流程完成"
+                }
+              ]
+            }
+          ],
+          "else_actions": []
+        }
+      ]
+    }
+  ]
+}
