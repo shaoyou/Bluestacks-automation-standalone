@@ -2249,6 +2249,42 @@ def box_sums_valid(integral: np.ndarray, kernel_h: int, kernel_w: int) -> np.nda
     )
 
 
+VARIANCE_FLOOR_ABS = 1e-6
+VARIANCE_FLOOR_RELATIVE = 1e-4
+
+
+def ncc_scores_from_sums(
+    sum_i: np.ndarray,
+    sum_i2: np.ndarray,
+    numerator: np.ndarray,
+    weights_sum: float,
+    norm: float,
+) -> np.ndarray:
+    """Weighted-NCC score map with numerically stable variance.
+
+    The FFT sums are float32/complex64, so subtracting sum_i^2 / weights_sum
+    from sum_i2 loses precision on flat or low-contrast windows and can clamp
+    variance to 1e-6, producing spurious shape_similarity=1.0 peaks. Compute
+    the subtraction in float64 and floor variance relative to window energy so
+    degenerate windows cannot dominate the score map.
+    """
+    sum_sq = np.multiply(sum_i, sum_i, dtype=np.float64)
+    sum_sq *= 1.0 / float(weights_sum)
+    variance = np.subtract(sum_i2, sum_sq, dtype=np.float64)
+    del sum_sq
+    min_variance = np.maximum(
+        VARIANCE_FLOOR_ABS,
+        VARIANCE_FLOOR_RELATIVE * sum_i2,
+    )
+    np.maximum(variance, min_variance, out=variance)
+    np.sqrt(variance, out=variance)
+    variance *= float(norm)
+    np.divide(numerator, variance, out=variance)
+    np.nan_to_num(variance, copy=False, nan=-1.0, posinf=-1.0, neginf=-1.0)
+    np.clip(variance, -1.0, 1.0, out=variance)
+    return variance.astype(np.float32, copy=False)
+
+
 def ensure_template_ffts(variant: PreparedTemplateVariant, fft_shape: Tuple[int, int]) -> Tuple[np.ndarray, np.ndarray]:
     """Per-variant FFTs at the shared padded shape, cached across attempts."""
     global _FFT_CACHE_TOTAL_BYTES
@@ -2549,12 +2585,10 @@ def find_image_match(
         if variant.is_opaque:
             # Fully opaque templates make the weighted sums plain box filters,
             # so two of the three full-size FFT correlations per variant
-            # collapse into summed-area-table lookups. The sums are still
-            # reduced to float32 afterwards so the variance/score arithmetic
-            # keeps the exact same rounding behavior as the FFT path.
+            # collapse into summed-area-table lookups.
             integral_gray, integral_gray_squared = ensure_search_integrals(search)
-            sum_i = box_sums_valid(integral_gray, variant.height, variant.width).astype(np.float32)
-            sum_i2 = box_sums_valid(integral_gray_squared, variant.height, variant.width).astype(np.float32)
+            sum_i = box_sums_valid(integral_gray, variant.height, variant.width)
+            sum_i2 = box_sums_valid(integral_gray_squared, variant.height, variant.width)
             _, centered_fft = ensure_template_ffts(variant, fft_shape)
             numerator = fft_correlate2d_valid_from_product(
                 gray_fft * centered_fft,
@@ -2584,9 +2618,13 @@ def find_image_match(
                 fft_shape,
             )
 
-        variance = np.maximum(sum_i2 - (sum_i * sum_i) / variant.weights_sum, 1e-6)
-        scores = numerator / (np.sqrt(variance) * variant.norm)
-        scores = np.clip(np.nan_to_num(scores, nan=-1.0, posinf=-1.0, neginf=-1.0), -1.0, 1.0)
+        scores = ncc_scores_from_sums(
+            sum_i,
+            sum_i2,
+            numerator,
+            variant.weights_sum,
+            variant.norm,
+        )
 
         peaks = extract_peak_candidates(
             scores,

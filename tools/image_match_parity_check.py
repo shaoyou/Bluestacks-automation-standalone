@@ -142,8 +142,8 @@ def current_variant_scores(
     integral_gray, integral_sq = bot.ensure_search_integrals(search)
     kernel_shape = (variant.height, variant.width)
     if variant.is_opaque:
-        sum_i = bot.box_sums_valid(integral_gray, variant.height, variant.width).astype(np.float32)
-        sum_i2 = bot.box_sums_valid(integral_sq, variant.height, variant.width).astype(np.float32)
+        sum_i = bot.box_sums_valid(integral_gray, variant.height, variant.width)
+        sum_i2 = bot.box_sums_valid(integral_sq, variant.height, variant.width)
         _, centered_fft = bot.ensure_template_ffts(variant, fft_shape)
         numerator = bot.fft_correlate2d_valid_from_product(gray_fft * centered_fft, search.gray.shape, kernel_shape, fft_shape)
     else:
@@ -152,9 +152,13 @@ def current_variant_scores(
         sum_i = bot.fft_correlate2d_valid_from_product(gray_fft * weights_fft, search.gray.shape, kernel_shape, fft_shape)
         sum_i2 = bot.fft_correlate2d_valid_from_product(squared_fft * weights_fft, search.gray.shape, kernel_shape, fft_shape)
         numerator = bot.fft_correlate2d_valid_from_product(gray_fft * centered_fft, search.gray.shape, kernel_shape, fft_shape)
-    variance = np.maximum(sum_i2 - (sum_i * sum_i) / variant.weights_sum, 1e-6)
-    scores = numerator / (np.sqrt(variance) * variant.norm)
-    return np.clip(np.nan_to_num(scores, nan=-1.0, posinf=-1.0, neginf=-1.0), -1.0, 1.0)
+    return bot.ncc_scores_from_sums(
+        sum_i,
+        sum_i2,
+        numerator,
+        variant.weights_sum,
+        variant.norm,
+    )
 
 
 def current_find_image_match_candidates(

@@ -1,0 +1,17 @@
+{
+  "assets_dir": "outputs/bailian-heroes-assets-latest",
+  "out_dir": "image_templates/items",
+  "template_size": 96,
+  "mask_border_ratio": 0.08,
+  "mask_bottom_ratio": 0.24,
+  "source_index_rows": 9544,
+  "index_rows": 8933,
+  "unique_sprite_ids": 4044,
+  "skipped_monochrome_sprite_ids": 515,
+  "colored_sprite_ids": 7739,
+  "unique_colored_sprite_ids": 3529,
+  "unique_templates": 3522,
+  "duplicate_alias_ids": 7,
+  "preview_dir": "image_templates/items/previews",
+  "preview_sheets": 45
+}

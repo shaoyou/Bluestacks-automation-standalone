@@ -1,5 +1,6 @@
 /归档.zip
 outputs/
+cache/
 *.bak-*
 /dist/
 debug_baoxiang/

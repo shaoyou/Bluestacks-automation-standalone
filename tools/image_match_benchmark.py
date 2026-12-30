@@ -86,9 +86,13 @@ def stage_timings(search: bot.PreparedSearchImage, variants, action, fft_shape):
         timers["box_sums+numerator"] += time.perf_counter() - t0
 
         t0 = time.perf_counter()
-        variance = np.maximum(sum_i2.astype(np.float64) - (sum_i.astype(np.float64) * sum_i.astype(np.float64)) / variant.weights_sum, 1e-6)
-        scores = numerator.astype(np.float64) / (np.sqrt(variance) * variant.norm)
-        scores = np.clip(np.nan_to_num(scores, nan=-1.0, posinf=-1.0, neginf=-1.0), -1.0, 1.0).astype(np.float32)
+        scores = bot.ncc_scores_from_sums(
+            sum_i,
+            sum_i2,
+            numerator,
+            variant.weights_sum,
+            variant.norm,
+        )
         timers["score_map"] += time.perf_counter() - t0
 
         t0 = time.perf_counter()
