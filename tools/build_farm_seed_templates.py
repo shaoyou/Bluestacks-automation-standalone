@@ -42,6 +42,7 @@ CROPS = [
     ("大蒜", "44016", 4, "普通"),
     ("大葱", "44017", 5, "普通"),
     ("小雏菊", "44018", 6, "普通"),
+    ("盆栽树", "44001", 8, "普通"),
     ("玉米", "44019", 10, "普通"),
     ("蘑菇", "44020", 12, "普通"),
     ("葡萄", "44021", 14, "普通"),
@@ -74,8 +75,12 @@ CROPS = [
     ("灵神兰", "44005", 1, "特殊"),
 ]
 
+# 44001 在多个图集中复用了同一个编号；147889fcd 图集里的 44001 才是盆栽树。
+SOURCE_OVERRIDES = {
+    "盆栽树": "icons/147889fcd/44001.png",
+}
+
 UNAVAILABLE = [
-    {"name": "盆栽树", "level": 8, "category": "普通", "reason": "手机缓存未导出该作物图标"},
     {"name": "向日葵", "level": 20, "category": "普通", "reason": "手机缓存未导出该作物图标"},
     {"name": "茄子", "level": 22, "category": "普通", "reason": "手机缓存未导出该作物图标"},
     {"name": "发财树", "level": 26, "category": "普通", "reason": "手机缓存未导出该作物图标"},
@@ -133,7 +138,11 @@ def build(assets_dir: Path = DEFAULT_ASSETS) -> dict:
     records = []
     missing = []
     for order, (name, sprite_id, level, category) in enumerate(CROPS):
-        source = sources.get(sprite_id)
+        override = SOURCE_OVERRIDES.get(name)
+        if override and (assets_dir / override).is_file():
+            source = {"png_path": override}
+        else:
+            source = sources.get(sprite_id)
         if not source:
             missing.append(
                 {"name": name, "sprite_id": sprite_id, "level": level, "category": category, "reason": "导出资源中找不到 sprite_id"}

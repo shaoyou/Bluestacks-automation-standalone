@@ -82,6 +82,17 @@
       "order": 5
     },
     {
+      "name": "盆栽树",
+      "sprite_id": "44001",
+      "level": 8,
+      "category": "普通",
+      "source": "icons/147889fcd/44001.png",
+      "template": "seeds/盆栽树.png",
+      "click_template": "seeds_click/盆栽树.png",
+      "order_template": "order/seeds/盆栽树.png",
+      "order": 6
+    },
+    {
       "name": "玉米",
       "sprite_id": "44019",
       "level": 10,
@@ -90,7 +101,7 @@
       "template": "seeds/玉米.png",
       "click_template": "seeds_click/玉米.png",
       "order_template": "order/seeds/玉米.png",
-      "order": 6
+      "order": 7
     },
     {
       "name": "蘑菇",
@@ -101,7 +112,7 @@
       "template": "seeds/蘑菇.png",
       "click_template": "seeds_click/蘑菇.png",
       "order_template": "order/seeds/蘑菇.png",
-      "order": 7
+      "order": 8
     },
     {
       "name": "葡萄",
@@ -112,7 +123,7 @@
       "template": "seeds/葡萄.png",
       "click_template": "seeds_click/葡萄.png",
       "order_template": "order/seeds/葡萄.png",
-      "order": 8
+      "order": 9
     },
     {
       "name": "黄瓜",
@@ -123,7 +134,7 @@
       "template": "seeds/黄瓜.png",
       "click_template": "seeds_click/黄瓜.png",
       "order_template": "order/seeds/黄瓜.png",
-      "order": 9
+      "order": 10
     },
     {
       "name": "蒲公英",
@@ -134,7 +145,7 @@
       "template": "seeds/蒲公英.png",
       "click_template": "seeds_click/蒲公英.png",
       "order_template": "order/seeds/蒲公英.png",
-      "order": 10
+      "order": 11
     },
     {
       "name": "苹果",
@@ -145,7 +156,7 @@
       "template": "seeds/苹果.png",
       "click_template": "seeds_click/苹果.png",
       "order_template": "order/seeds/苹果.png",
-      "order": 11
+      "order": 12
     },
     {
       "name": "橙子",
@@ -156,7 +167,7 @@
       "template": "seeds/橙子.png",
       "click_template": "seeds_click/橙子.png",
       "order_template": "order/seeds/橙子.png",
-      "order": 12
+      "order": 13
     },
     {
       "name": "番茄",
@@ -167,7 +178,7 @@
       "template": "seeds/番茄.png",
       "click_template": "seeds_click/番茄.png",
       "order_template": "order/seeds/番茄.png",
-      "order": 13
+      "order": 14
     },
     {
       "name": "桃子",
@@ -178,7 +189,7 @@
       "template": "seeds/桃子.png",
       "click_template": "seeds_click/桃子.png",
       "order_template": "order/seeds/桃子.png",
-      "order": 14
+      "order": 15
     },
     {
       "name": "郁金香",
@@ -189,7 +200,7 @@
       "template": "seeds/郁金香.png",
       "click_template": "seeds_click/郁金香.png",
       "order_template": "order/seeds/郁金香.png",
-      "order": 15
+      "order": 16
     },
     {
       "name": "香蕉",
@@ -200,7 +211,7 @@
       "template": "seeds/香蕉.png",
       "click_template": "seeds_click/香蕉.png",
       "order_template": "order/seeds/香蕉.png",
-      "order": 16
+      "order": 17
     },
     {
       "name": "豌豆",
@@ -211,7 +222,7 @@
       "template": "seeds/豌豆.png",
       "click_template": "seeds_click/豌豆.png",
       "order_template": "order/seeds/豌豆.png",
-      "order": 17
+      "order": 18
     },
     {
       "name": "满天星",
@@ -222,7 +233,7 @@
       "template": "seeds/满天星.png",
       "click_template": "seeds_click/满天星.png",
       "order_template": "order/seeds/满天星.png",
-      "order": 18
+      "order": 19
     },
     {
       "name": "薰衣草",
@@ -233,7 +244,7 @@
       "template": "seeds/薰衣草.png",
       "click_template": "seeds_click/薰衣草.png",
       "order_template": "order/seeds/薰衣草.png",
-      "order": 19
+      "order": 20
     },
     {
       "name": "宝石花",
@@ -244,7 +255,7 @@
       "template": "seeds/宝石花.png",
       "click_template": "seeds_click/宝石花.png",
       "order_template": "order/seeds/宝石花.png",
-      "order": 20
+      "order": 21
     },
     {
       "name": "牵牛花",
@@ -255,7 +266,7 @@
       "template": "seeds/牵牛花.png",
       "click_template": "seeds_click/牵牛花.png",
       "order_template": "order/seeds/牵牛花.png",
-      "order": 21
+      "order": 22
     },
     {
       "name": "红色秋菊",
@@ -266,7 +277,7 @@
       "template": "seeds/红色秋菊.png",
       "click_template": "seeds_click/红色秋菊.png",
       "order_template": "order/seeds/红色秋菊.png",
-      "order": 22
+      "order": 23
     },
     {
       "name": "辣椒",
@@ -277,7 +288,7 @@
       "template": "seeds/辣椒.png",
       "click_template": "seeds_click/辣椒.png",
       "order_template": "order/seeds/辣椒.png",
-      "order": 23
+      "order": 24
     },
     {
       "name": "西瓜",
@@ -288,7 +299,7 @@
       "template": "seeds/西瓜.png",
       "click_template": "seeds_click/西瓜.png",
       "order_template": "order/seeds/西瓜.png",
-      "order": 24
+      "order": 25
     },
     {
       "name": "草莓",
@@ -299,7 +310,7 @@
       "template": "seeds/草莓.png",
       "click_template": "seeds_click/草莓.png",
       "order_template": "order/seeds/草莓.png",
-      "order": 25
+      "order": 26
     },
     {
       "name": "天香百合",
@@ -310,7 +321,7 @@
       "template": "seeds/天香百合.png",
       "click_template": "seeds_click/天香百合.png",
       "order_template": "order/seeds/天香百合.png",
-      "order": 26
+      "order": 27
     },
     {
       "name": "南瓜",
@@ -321,7 +332,7 @@
       "template": "seeds/南瓜.png",
       "click_template": "seeds_click/南瓜.png",
       "order_template": "order/seeds/南瓜.png",
-      "order": 27
+      "order": 28
     },
     {
       "name": "小麦",
@@ -332,7 +343,7 @@
       "template": "seeds/小麦.png",
       "click_template": "seeds_click/小麦.png",
       "order_template": "order/seeds/小麦.png",
-      "order": 28
+      "order": 29
     },
     {
       "name": "蓝水晶树",
@@ -343,7 +354,7 @@
       "template": "seeds/蓝水晶树.png",
       "click_template": "seeds_click/蓝水晶树.png",
       "order_template": "order/seeds/蓝水晶树.png",
-      "order": 29
+      "order": 30
     },
     {
       "name": "红水晶树",
@@ -354,7 +365,7 @@
       "template": "seeds/红水晶树.png",
       "click_template": "seeds_click/红水晶树.png",
       "order_template": "order/seeds/红水晶树.png",
-      "order": 30
+      "order": 31
     },
     {
       "name": "大嘴花",
@@ -365,7 +376,7 @@
       "template": "seeds/大嘴花.png",
       "click_template": "seeds_click/大嘴花.png",
       "order_template": "order/seeds/大嘴花.png",
-      "order": 31
+      "order": 32
     },
     {
       "name": "黄金树",
@@ -376,7 +387,7 @@
       "template": "seeds/黄金树.png",
       "click_template": "seeds_click/黄金树.png",
       "order_template": "order/seeds/黄金树.png",
-      "order": 32
+      "order": 33
     },
     {
       "name": "史莱姆瓜",
@@ -387,7 +398,7 @@
       "template": "seeds/史莱姆瓜.png",
       "click_template": "seeds_click/史莱姆瓜.png",
       "order_template": "order/seeds/史莱姆瓜.png",
-      "order": 33
+      "order": 34
     },
     {
       "name": "火灵仙莲",
@@ -398,7 +409,7 @@
       "template": "seeds/火灵仙莲.png",
       "click_template": "seeds_click/火灵仙莲.png",
       "order_template": "order/seeds/火灵仙莲.png",
-      "order": 34
+      "order": 35
     },
     {
       "name": "灵神兰",
@@ -409,16 +420,10 @@
       "template": "seeds/灵神兰.png",
       "click_template": "seeds_click/灵神兰.png",
       "order_template": "order/seeds/灵神兰.png",
-      "order": 35
+      "order": 36
     }
   ],
   "unavailable": [
-    {
-      "name": "盆栽树",
-      "level": 8,
-      "category": "普通",
-      "reason": "手机缓存未导出该作物图标"
-    },
     {
       "name": "向日葵",
       "level": 20,

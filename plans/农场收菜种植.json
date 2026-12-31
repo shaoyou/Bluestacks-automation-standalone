@@ -16,6 +16,7 @@
         "大蒜",
         "大葱",
         "小雏菊",
+        "盆栽树",
         "玉米",
         "蘑菇",
         "葡萄",
@@ -48,7 +49,7 @@
         "灵神兰"
       ],
       "multiple": true,
-      "note": "按选择顺序（从上到下）优先种植，可多选；先选先种；订单缺少的作物会自动排到最前面尝试；没有可用种子时自动关闭种子背包继续执行",
+      "note": "用户选定种子优先级：按选择顺序（从上到下），可多选；实际种植优先级为 货车缺货 > 订单缺货 > 本变量选定 > 默认种子；没有可用种子时自动关闭种子背包继续执行",
       "icon_dir": "farm/seeds"
     },
     {
@@ -62,6 +63,18 @@
       ],
       "multiple": true,
       "note": "订单检查触发方式，可多选：启动时执行=脚本启动后执行一次（默认勾选，取消则不启动执行）；种植完成后=成功种植后执行一次；红色感叹号=农夫旁出现红叹号时执行一次；每5分钟=距上次检查满5分钟执行一次；全部取消则不检查订单"
+    },
+    {
+      "name": "TRUCK_TRIGGERS",
+      "value": "启动时执行,种植完成后,红色感叹号,每5分钟",
+      "options": [
+        "启动时执行",
+        "种植完成后",
+        "红色感叹号",
+        "每5分钟"
+      ],
+      "multiple": true,
+      "note": "货车检查触发方式，与订单相同，可多选：启动时执行=脚本启动后执行一次（默认勾选，取消则不启动执行）；种植完成后=成功种植后执行一次；红色感叹号=农夫旁出现红叹号时执行一次；每5分钟=距上次检查满5分钟执行一次；全部取消则不执行货车"
     }
   ],
   "actions": [
@@ -113,7 +126,24 @@
           "close_button_template": "../image_templates/farm/order/close_button.png",
           "empty_text_template": "../image_templates/farm/order/empty_text.png",
           "order_seed_dir": "../image_templates/farm/order/seeds",
-          "remark": "订单系统：按 ORDER_TRIGGERS 条件打开农场订单；满足要求连续交付并关闭奖励弹框；缺货记录缺少作物供下次种植优先；暂无订单/缺货直接关闭（货车逻辑后续实现）"
+          "remark": "订单+货车流程：按 ORDER_TRIGGERS/TRUCK_TRIGGERS 检查；订单交付后切到货车页处理工具/货物，缺货或等待状态直接关闭弹框",
+          "truck_triggers": "${TRUCK_TRIGGERS}",
+          "truck_title_template": "../image_templates/farm/truck/title.png",
+          "truck_tab_template": "../image_templates/farm/truck/tab.png",
+          "truck_accelerate_template": "../image_templates/farm/truck/accelerate.png",
+          "truck_load_button_template": "../image_templates/farm/truck/load_button.png",
+          "truck_tab_wait_sec": 0.5,
+          "truck_tool_click_wait_sec": 0.8,
+          "truck_load_click_wait_sec": 0.8,
+          "truck_popup_wait_sec": 0.4,
+          "truck_max_iterations": 8,
+          "truck_tab_threshold": 0.85,
+          "truck_title_threshold": 0.85,
+          "truck_accelerate_threshold": 0.85,
+          "truck_load_threshold": 0.85,
+          "truck_card_icon_threshold": 0.86,
+          "reward_blank_x_ratio": 0.78,
+          "reward_blank_y_ratio": 0.625
         },
         {
           "type": "while_image",
@@ -471,7 +501,8 @@
               "dialog_interval_sec": 0.25,
               "reset_timeout_sec": 0.8,
               "reset_interval_sec": 0.3,
-              "remark": "3) 按运行变量 SEED_ORDER 选择顺序尝试种子（先选先种，自动跳过缺失/锁定/用完的种子）"
+              "remark": "3) 按运行变量 SEED_ORDER 选择顺序尝试种子（先选先种，自动跳过缺失/锁定/用完的种子）",
+              "default_seeds": "大白菜,白萝卜,胡萝卜,大蒜"
             },
             {
               "type": "if_image",

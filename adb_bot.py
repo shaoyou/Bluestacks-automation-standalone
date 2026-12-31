@@ -5630,10 +5630,18 @@ def parse_ordered_seed_names(raw_value: Any) -> List[str]:
 
 
 FARM_MISSING_SEEDS_KEY = "farm_order_missing_seeds"
+FARM_TRUCK_MISSING_SEEDS_KEY = "farm_truck_missing_seeds"
+DEFAULT_SEED_ORDER = ["大白菜", "白萝卜", "胡萝卜", "大蒜"]
 FARM_PLANTED_FLAG_KEY = "farm_planted_since_order_check"
 FARM_ORDER_LAST_CHECK_KEY = "farm_order_last_check_at"
 FARM_ORDER_RED_SEEN_KEY = "farm_order_red_seen"
 FARM_ORDER_STARTUP_DONE_KEY = "farm_order_startup_done"
+FARM_TRUCK_LAST_CHECK_KEY = "farm_truck_last_check_at"
+FARM_TRUCK_STARTUP_DONE_KEY = "farm_truck_startup_done"
+TRUCK_TITLE_MATCH_REF_WIDTH = 428.0
+TRUCK_TITLE_MATCH_REF_HEIGHT = 122.0
+TRUCK_CARD_REF_WIDTH = 132.0
+TRUCK_CARD_ICON_REF_SCALE = 1.43
 
 DEFAULT_ORDER_SCALES = [
     0.55, 0.6, 0.65, 0.7, 0.75, 0.8, 0.85, 0.9, 0.95,
@@ -5927,56 +5935,74 @@ def close_order_dialog(ctx: RunContext, action: Dict[str, Any], screenshot: Imag
     return True
 
 
-def process_farm_order(ctx: RunContext, action: Dict[str, Any]) -> None:
+def farm_order_scales(action: Dict[str, Any]) -> List[float]:
     scales = action.get("scales")
     if not isinstance(scales, list) or not scales:
-        scales = list(DEFAULT_ORDER_SCALES)
-    scales = [float(item) for item in scales if float(item) > 0]
-    if not scales:
-        scales = list(DEFAULT_ORDER_SCALES)
+        return list(DEFAULT_ORDER_SCALES)
+    parsed = [float(item) for item in scales if float(item) > 0]
+    return parsed or list(DEFAULT_ORDER_SCALES)
+
+
+def ensure_farm_dialog_open(ctx: RunContext, action: Dict[str, Any]) -> bool:
+    scales = farm_order_scales(action)
+    threshold = float(action.get("threshold", 0.85))
+    ui_downsample = float(action.get("ui_match_downsample", 0.35))
+    open_wait = max(0.0, float(action.get("open_wait_sec", 0.8)))
+    title_path = resolve_order_template_path(ctx, action, "dialog_title_template", "../image_templates/farm/order/dialog_title.png")
+    magnifier_path = resolve_order_template_path(ctx, action, "magnifier_template", "../image_templates/farm/order/magnifier.png")
+    screenshot = capture_device_screenshot(ctx)
+    if match_template_on_screenshot(ctx, screenshot, title_path, scales=scales, threshold=threshold, downsample=ui_downsample) is not None:
+        return True
+    magnifier_scales = action.get("magnifier_scales") or scales
+    magnifier = match_template_on_screenshot(
+        ctx,
+        screenshot,
+        magnifier_path,
+        scales=list(magnifier_scales),
+        threshold=float(action.get("magnifier_threshold", 0.82)),
+        prefer_leftmost=True,
+        downsample=ui_downsample,
+    )
+    if magnifier is None:
+        log("farm_order: magnifier above fork farmer not found; skip")
+        return False
+    center_x = float(magnifier.get("x", 0.0)) + float(magnifier.get("width", 0.0)) / 2.0
+    center_y = float(magnifier.get("y", 0.0)) + float(magnifier.get("height", 0.0)) / 2.0
+    x, y = tap_absolute(ctx, int(round(center_x)), int(round(center_y)))
+    log(f"farm_order: click fork-farmer magnifier at ({x},{y})")
+    if open_wait > 0:
+        time.sleep(open_wait)
+    screenshot = capture_device_screenshot(ctx)
+    if match_template_on_screenshot(ctx, screenshot, title_path, scales=scales, threshold=threshold, downsample=ui_downsample) is None:
+        log("farm_order: order dialog did not open; skip")
+        return False
+    return True
+
+
+def click_reward_blank(ctx: RunContext, action: Dict[str, Any], screenshot: Image.Image, label: str) -> None:
+    width, height = screenshot.size
+    x_ratio = float(action.get("reward_blank_x_ratio", 0.78))
+    y_ratio = float(action.get("reward_blank_y_ratio", 0.625))
+    blank_x = int(round(width * x_ratio))
+    blank_y = int(round(height * y_ratio))
+    bx, by = tap_absolute(ctx, blank_x, blank_y)
+    log(f"{label}: click blank reward area at ({bx},{by})")
+
+
+def process_farm_order(ctx: RunContext, action: Dict[str, Any]) -> None:
+    scales = farm_order_scales(action)
     threshold = float(action.get("threshold", 0.85))
     color_threshold = float(action.get("deliver_color_threshold", 0.78))
-    open_wait = max(0.0, float(action.get("open_wait_sec", 0.8)))
     deliver_wait = max(0.0, float(action.get("deliver_wait_sec", 0.8)))
     reward_close_wait = max(0.0, float(action.get("reward_close_wait_sec", 0.6)))
     max_deliveries = max(1, int(action.get("max_deliveries", 5)))
 
-    title_path = resolve_order_template_path(ctx, action, "dialog_title_template", "../image_templates/farm/order/dialog_title.png")
     green_path = resolve_order_template_path(ctx, action, "deliver_green_template", "../image_templates/farm/order/deliver_green.png")
     gray_path = resolve_order_template_path(ctx, action, "deliver_gray_template", "../image_templates/farm/order/deliver_gray.png")
     empty_path = resolve_order_template_path(ctx, action, "empty_text_template", "../image_templates/farm/order/empty_text.png")
-    magnifier_path = resolve_order_template_path(ctx, action, "magnifier_template", "../image_templates/farm/order/magnifier.png")
     seed_dir = resolve_action_file_path(ctx, str(action.get("order_seed_dir") or "../image_templates/farm/order/seeds"))
     seed_templates = sorted(seed_dir.glob("*.png"))
-
     ui_downsample = float(action.get("ui_match_downsample", 0.35))
-    screenshot = capture_device_screenshot(ctx)
-    title_match = match_template_on_screenshot(ctx, screenshot, title_path, scales=scales, threshold=threshold, downsample=ui_downsample)
-    if title_match is None:
-        magnifier_scales = action.get("magnifier_scales") or scales
-        magnifier = match_template_on_screenshot(
-            ctx,
-            screenshot,
-            magnifier_path,
-            scales=list(magnifier_scales),
-            threshold=float(action.get("magnifier_threshold", 0.82)),
-            prefer_leftmost=True,
-            downsample=ui_downsample,
-        )
-        if magnifier is None:
-            log("farm_order: magnifier above fork farmer not found; skip")
-            return
-        center_x = float(magnifier.get("x", 0.0)) + float(magnifier.get("width", 0.0)) / 2.0
-        center_y = float(magnifier.get("y", 0.0)) + float(magnifier.get("height", 0.0)) / 2.0
-        x, y = tap_absolute(ctx, int(round(center_x)), int(round(center_y)))
-        log(f"farm_order: click fork-farmer magnifier at ({x},{y})")
-        if open_wait > 0:
-            time.sleep(open_wait)
-        screenshot = capture_device_screenshot(ctx)
-        title_match = match_template_on_screenshot(ctx, screenshot, title_path, scales=scales, threshold=threshold, downsample=ui_downsample)
-        if title_match is None:
-            log("farm_order: order dialog did not open; skip")
-            return
 
     deliveries = 0
     while deliveries < max_deliveries:
@@ -6052,44 +6078,326 @@ def process_farm_order(ctx: RunContext, action: Dict[str, Any]) -> None:
                 f"farm_order: order not deliverable (items={present_text}); missing=[{missing_text}] -> next planting prioritized",
                 action,
             ))
-            close_order_dialog(ctx, action, screenshot, scales)
             return
 
         empty_match = match_template_on_screenshot(ctx, screenshot, empty_path, scales=scales, threshold=threshold, downsample=ui_downsample)
         if empty_match is not None:
-            log(with_action_remark("farm_order: no farm order available; close dialog", action))
+            log(with_action_remark("farm_order: no farm order available", action))
             ctx.runtime_values[FARM_MISSING_SEEDS_KEY] = []
-            close_order_dialog(ctx, action, screenshot, scales)
             return
 
-        log(with_action_remark("farm_order: neither deliver button nor empty-order text found; close dialog", action))
-        close_order_dialog(ctx, action, screenshot, scales)
+        log(with_action_remark("farm_order: neither deliver button nor empty-order text found; leave order tab", action))
         return
 
-    log(with_action_remark(f"farm_order: reached max_deliveries={max_deliveries}; close dialog", action))
+    log(with_action_remark(f"farm_order: reached max_deliveries={max_deliveries}", action))
+
+
+def mask_connected_bboxes(mask: np.ndarray) -> List[Tuple[int, int, int, int]]:
+    coords = set(zip(*np.where(mask)))
+    bboxes: List[Tuple[int, int, int, int]] = []
+    while coords:
+        start_y, start_x = coords.pop()
+        stack = [(start_y, start_x)]
+        min_y = max_y = start_y
+        min_x = max_x = start_x
+        count = 0
+        while stack:
+            y, x = stack.pop()
+            count += 1
+            if y < min_y:
+                min_y = y
+            if y > max_y:
+                max_y = y
+            if x < min_x:
+                min_x = x
+            if x > max_x:
+                max_x = x
+            for ny, nx in ((y + 1, x), (y - 1, x), (y, x + 1), (y, x - 1)):
+                point = (ny, nx)
+                if point in coords:
+                    coords.remove(point)
+                    stack.append(point)
+        bboxes.append((min_x, min_y, max_x + 1, max_y + 1, count))
+    return bboxes
+
+
+def truck_card_boxes(
+    screenshot: Image.Image,
+    train_box: Tuple[float, float, float, float],
+    color_kind: str,
+    title_width: float,
+) -> List[Tuple[int, int, int, int]]:
+    width, height = screenshot.size
+    left = max(0, min(width - 1, int(round(train_box[0]))))
+    top = max(0, min(height - 1, int(round(train_box[1]))))
+    right = max(left + 2, min(width, int(round(train_box[2]))))
+    bottom = max(top + 2, min(height, int(round(train_box[3]))))
+    rgb = np.asarray(screenshot.crop((left, top, right, bottom)).convert("RGB"), dtype=np.int16)
+    r = rgb[..., 0]
+    g = rgb[..., 1]
+    b = rgb[..., 2]
+    if color_kind == "blue":
+        mask = (b > 170) & (r < 130) & (g > 110) & (g < 210)
+    elif color_kind == "pink":
+        mask = (r > 170) & (b > 150) & (g < 190) & ((r - g) > 40) & ((b - g) > 25)
+    else:
+        return []
+    min_w = max(24, int(round(title_width * 0.18)))
+    max_w = max(min_w + 4, int(round(title_width * 0.48)))
+    boxes: List[Tuple[int, int, int, int]] = []
+    for x0, y0, x1, y1, count in mask_connected_bboxes(mask):
+        w = x1 - x0
+        h = y1 - y0
+        if w < min_w or w > max_w or h < min_w or h > max_w:
+            continue
+        if w / float(max(h, 1)) < 0.65 or w / float(max(h, 1)) > 1.55:
+            continue
+        if count < max(300, int(0.22 * w * h)):
+            continue
+        boxes.append((x0 + left, y0 + top, x1 + left, y1 + top))
+    boxes.sort(key=lambda item: item[0])
+    return boxes
+
+
+def classify_truck_goods_card(screenshot: Image.Image, bbox: Tuple[int, int, int, int]) -> str:
+    x0, y0, x1, y1 = bbox
+    w = x1 - x0
+    h = y1 - y0
+    left = x0 + int(round(w * 0.52))
+    right = x1 - int(round(w * 0.02))
+    top = y0 + int(round(h * 0.74))
+    bottom = y1 - int(round(h * 0.02))
+    width, height = screenshot.size
+    left = max(0, min(width - 1, left))
+    top = max(0, min(height - 1, top))
+    right = max(left + 1, min(width, right))
+    bottom = max(top + 1, min(height, bottom))
+    rgb = np.asarray(screenshot.crop((left, top, right, bottom)).convert("RGB"), dtype=np.int16)
+    r = rgb[..., 0]
+    g = rgb[..., 1]
+    b = rgb[..., 2]
+    green_fraction = float(((g > 140) & (g > r + 35) & (g > b + 25)).mean())
+    red_fraction = float(((r > 140) & (r > g + 30) & (r > b + 15)).mean())
+    if green_fraction >= 0.04 and green_fraction > red_fraction:
+        return "sufficient"
+    if red_fraction >= 0.04 and red_fraction >= green_fraction:
+        return "insufficient"
+    return "unknown"
+
+
+def identify_truck_goods_cards(
+    ctx: RunContext,
+    screenshot: Image.Image,
+    action: Dict[str, Any],
+    title_match: Dict[str, Any],
+    seed_templates: List[Path],
+) -> List[Dict[str, Any]]:
+    title_width = float(title_match.get("width", TRUCK_TITLE_MATCH_REF_WIDTH))
+    title_height = float(title_match.get("height", TRUCK_TITLE_MATCH_REF_HEIGHT))
+    title_x = float(title_match.get("x", 0.0))
+    title_y = float(title_match.get("y", 0.0))
+    sx = title_width / TRUCK_TITLE_MATCH_REF_WIDTH
+    sy = title_height / TRUCK_TITLE_MATCH_REF_HEIGHT
+    train_box = (
+        title_x - 260.0 * sx,
+        title_y + 220.0 * sy,
+        title_x + 720.0 * sx,
+        title_y + 500.0 * sy,
+    )
+    boxes = truck_card_boxes(screenshot, train_box, "blue", title_width)
+    threshold = float(action.get("truck_card_icon_threshold", 0.86))
+    cards: List[Dict[str, Any]] = []
+    for bbox in boxes:
+        x0, y0, x1, y1 = bbox
+        card_w = x1 - x0
+        padding = max(4, int(round(card_w * 0.08)))
+        match_box = (x0 - padding, y0 - padding, x1 + padding, y1 + padding)
+        seed_scale = TRUCK_CARD_ICON_REF_SCALE * (card_w / TRUCK_CARD_REF_WIDTH)
+        seed_scales = [round(seed_scale * factor, 4) for factor in (0.94, 1.0, 1.06)]
+        best_match: Optional[Dict[str, Any]] = None
+        best_name: Optional[str] = None
+        for template_path in seed_templates:
+            match = match_template_on_screenshot(
+                ctx,
+                screenshot,
+                template_path,
+                box=match_box,
+                scales=seed_scales,
+                threshold=threshold,
+            )
+            if match is not None and (
+                best_match is None or float(match.get("similarity", 0.0)) > float(best_match.get("similarity", 0.0))
+            ):
+                best_match = match
+                best_name = template_path.stem
+        name = best_name if best_name is not None else "未知作物"
+        state = classify_truck_goods_card(screenshot, bbox) if best_name is not None else "unknown"
+        cards.append(
+            {
+                "name": name,
+                "bbox": bbox,
+                "state": state,
+                "similarity": round(float(best_match.get("similarity", 0.0)), 3) if best_match is not None else 0.0,
+            }
+        )
+    return cards
+
+
+def process_farm_truck(ctx: RunContext, action: Dict[str, Any]) -> None:
+    scales = farm_order_scales(action)
+    threshold = float(action.get("threshold", 0.85))
+    ui_downsample = float(action.get("ui_match_downsample", 0.35))
+    tab_threshold = float(action.get("truck_tab_threshold", 0.85))
+    title_threshold = float(action.get("truck_title_threshold", threshold))
+    accelerate_threshold = float(action.get("truck_accelerate_threshold", 0.85))
+    load_threshold = float(action.get("truck_load_threshold", 0.85))
+    tab_wait = max(0.0, float(action.get("truck_tab_wait_sec", 0.5)))
+    tool_wait = max(0.0, float(action.get("truck_tool_click_wait_sec", 0.8)))
+    load_wait = max(0.0, float(action.get("truck_load_click_wait_sec", 0.8)))
+    reward_close_wait = max(0.0, float(action.get("reward_close_wait_sec", 0.6)))
+    popup_wait = max(0.0, float(action.get("truck_popup_wait_sec", 0.4)))
+    max_iterations = max(1, int(action.get("truck_max_iterations", 8)))
+
+    title_path = resolve_order_template_path(ctx, action, "truck_title_template", "../image_templates/farm/truck/title.png")
+    order_title_path = resolve_order_template_path(ctx, action, "dialog_title_template", "../image_templates/farm/order/dialog_title.png")
+    tab_path = resolve_order_template_path(ctx, action, "truck_tab_template", "../image_templates/farm/truck/tab.png")
+    accelerate_path = resolve_order_template_path(ctx, action, "truck_accelerate_template", "../image_templates/farm/truck/accelerate.png")
+    load_path = resolve_order_template_path(ctx, action, "truck_load_button_template", "../image_templates/farm/truck/load_button.png")
+    seed_dir = resolve_action_file_path(ctx, str(action.get("order_seed_dir") or "../image_templates/farm/order/seeds"))
+    seed_templates = sorted(seed_dir.glob("*.png"))
+
+    def match_truck_title(image: Image.Image) -> Optional[Dict[str, Any]]:
+        truck_match = match_template_on_screenshot(ctx, image, title_path, scales=scales, threshold=title_threshold, downsample=ui_downsample)
+        if truck_match is None:
+            return None
+        order_match = match_template_on_screenshot(ctx, image, order_title_path, scales=scales, threshold=title_threshold, downsample=ui_downsample)
+        if order_match is not None and float(truck_match.get("similarity", 0.0)) < float(order_match.get("similarity", 0.0)) + 0.03:
+            return None
+        return truck_match
+
     screenshot = capture_device_screenshot(ctx)
-    close_order_dialog(ctx, action, screenshot, scales)
+    truck_title = match_truck_title(screenshot)
+    if truck_title is None:
+        tab_match = match_template_on_screenshot(ctx, screenshot, tab_path, scales=scales, threshold=tab_threshold, downsample=ui_downsample)
+        if tab_match is None:
+            log("farm_truck: 货车 tab not found; skip truck")
+            return
+        center_x = float(tab_match.get("x", 0.0)) + float(tab_match.get("width", 0.0)) / 2.0
+        center_y = float(tab_match.get("y", 0.0)) + float(tab_match.get("height", 0.0)) / 2.0
+        x, y = tap_absolute(ctx, int(round(center_x)), int(round(center_y)))
+        log(f"farm_truck: click 货车 tab at ({x},{y})")
+        if tab_wait > 0:
+            time.sleep(tab_wait)
+        screenshot = capture_device_screenshot(ctx)
+        truck_title = match_truck_title(screenshot)
+        if truck_title is None:
+            log("farm_truck: truck dialog did not open; skip truck")
+            return
+    log(with_action_remark("farm_truck: truck tab ready", action))
+
+    for iteration in range(max_iterations):
+        check_stop(ctx)
+        screenshot = capture_device_screenshot(ctx)
+        truck_title = match_truck_title(screenshot)
+        if truck_title is None:
+            log("farm_truck: truck dialog not visible; stop")
+            return
+        accelerate_match = match_template_on_screenshot(ctx, screenshot, accelerate_path, scales=scales, threshold=accelerate_threshold, downsample=ui_downsample)
+        if accelerate_match is not None:
+            ctx.runtime_values[FARM_TRUCK_MISSING_SEEDS_KEY] = []
+            log(with_action_remark("farm_truck: truck is away/waiting; close dialog", action))
+            return
+
+        title_width = float(truck_title.get("width", TRUCK_TITLE_MATCH_REF_WIDTH))
+        title_height = float(truck_title.get("height", TRUCK_TITLE_MATCH_REF_HEIGHT))
+        title_x = float(truck_title.get("x", 0.0))
+        title_y = float(truck_title.get("y", 0.0))
+        sx = title_width / TRUCK_TITLE_MATCH_REF_WIDTH
+        sy = title_height / TRUCK_TITLE_MATCH_REF_HEIGHT
+        train_box = (
+            title_x - 260.0 * sx,
+            title_y + 220.0 * sy,
+            title_x + 720.0 * sx,
+            title_y + 500.0 * sy,
+        )
+        pink_boxes = truck_card_boxes(screenshot, train_box, "pink", title_width)
+        if pink_boxes:
+            x0, y0, x1, y1 = pink_boxes[0]
+            center_x = (x0 + x1) // 2
+            center_y = (y0 + y1) // 2
+            x, y = tap_absolute(ctx, center_x, center_y)
+            log(with_action_remark(f"farm_truck: tools state -> click tool card at ({x},{y})", action))
+            if tool_wait > 0:
+                time.sleep(tool_wait)
+            click_reward_blank(ctx, action, screenshot, "farm_truck")
+            if reward_close_wait > 0:
+                time.sleep(reward_close_wait)
+            continue
+
+        cards = identify_truck_goods_cards(ctx, screenshot, action, truck_title, seed_templates)
+        if not cards:
+            log(with_action_remark("farm_truck: no truck state/cards recognized; leave truck tab", action))
+            return
+        details = ", ".join(f"{card['name']}({card['state']})" for card in cards)
+        shortage = [card for card in cards if card["state"] != "sufficient"]
+        if shortage:
+            shortage_names = [card["name"] for card in shortage if card["name"] and card["name"] != "未知作物"]
+            ctx.runtime_values[FARM_TRUCK_MISSING_SEEDS_KEY] = list(dict.fromkeys(shortage_names))
+            shortage_text = ", ".join(card["name"] for card in shortage)
+            log(with_action_remark(
+                f"farm_truck: goods not sufficient/unknown ({details}); shortage=[{shortage_text}] -> next planting prioritized, close dialog",
+                action,
+            ))
+            return
+
+        card = cards[0]
+        x0, y0, x1, y1 = card["bbox"]
+        center_x = (x0 + x1) // 2
+        center_y = (y0 + y1) // 2
+        x, y = tap_absolute(ctx, center_x, center_y)
+        log(f"farm_truck: click goods card '{card['name']}' at ({x},{y})")
+        if popup_wait > 0:
+            time.sleep(popup_wait)
+        load_match: Optional[Dict[str, Any]] = None
+        for _attempt in range(3):
+            screenshot = capture_device_screenshot(ctx)
+            load_match = match_template_on_screenshot(ctx, screenshot, load_path, scales=scales, threshold=load_threshold, downsample=ui_downsample)
+            if load_match is not None:
+                break
+            time.sleep(0.3)
+        if load_match is None:
+            log("farm_truck: load button popup not found; close dialog")
+            return
+        load_x = float(load_match.get("x", 0.0)) + float(load_match.get("width", 0.0)) / 2.0
+        load_y = float(load_match.get("y", 0.0)) + float(load_match.get("height", 0.0)) / 2.0
+        lx, ly = tap_absolute(ctx, int(round(load_x)), int(round(load_y)))
+        log(f"farm_truck: click 装货 at ({lx},{ly})")
+        if load_wait > 0:
+            time.sleep(load_wait)
+        click_reward_blank(ctx, action, screenshot, "farm_truck")
+        if reward_close_wait > 0:
+            time.sleep(reward_close_wait)
+
+    log(with_action_remark(f"farm_truck: reached max_iterations={max_iterations}; leave truck tab", action))
 
 
 def execute_farm_order(ctx: RunContext, action: Dict[str, Any]) -> None:
-    modes = parse_order_trigger_modes(action.get("triggers"))
+    order_modes = parse_order_trigger_modes(action.get("triggers"))
+    truck_modes = parse_order_trigger_modes(action.get("truck_triggers"))
     if ctx.dry_run:
-        log(with_action_remark(f"[DRY-RUN] farm_order triggers={sorted(modes)} interval={action.get('interval_sec', 300)}s", action))
+        log(with_action_remark(
+            f"[DRY-RUN] farm_order triggers={sorted(order_modes)} truck_triggers={sorted(truck_modes)} interval={action.get('interval_sec', 300)}s",
+            action,
+        ))
         return
-    if not modes:
+    if not order_modes and not truck_modes:
         return
     now = time.time()
     interval_sec = max(1.0, float(action.get("interval_sec", 300.0)))
     planted = bool(ctx.runtime_values.pop(FARM_PLANTED_FLAG_KEY, False))
-    reasons: List[str] = []
-    if "startup" in modes and not bool(ctx.runtime_values.get(FARM_ORDER_STARTUP_DONE_KEY)):
-        reasons.append("启动时执行")
-        ctx.runtime_values[FARM_ORDER_STARTUP_DONE_KEY] = True
-    if "after_plant" in modes and planted:
-        reasons.append("种植完成后")
 
-    red_match: Optional[Dict[str, Any]] = None
-    if "red_exclamation" in modes:
+    red_due = False
+    if "red_exclamation" in order_modes or "red_exclamation" in truck_modes:
         red_path = resolve_order_template_path(ctx, action, "red_exclamation_template", "../image_templates/farm/order/red_exclamation.png")
         red_scales = action.get("red_scales") or action.get("magnifier_scales") or action.get("scales") or DEFAULT_ORDER_SCALES
         screenshot = capture_device_screenshot(ctx)
@@ -6103,23 +6411,51 @@ def execute_farm_order(ctx: RunContext, action: Dict[str, Any]) -> None:
         )
         if red_match is not None:
             if not bool(ctx.runtime_values.get(FARM_ORDER_RED_SEEN_KEY)):
-                reasons.append("红色感叹号")
+                red_due = True
                 ctx.runtime_values[FARM_ORDER_RED_SEEN_KEY] = True
         else:
             ctx.runtime_values[FARM_ORDER_RED_SEEN_KEY] = False
 
-    if "interval" in modes:
-        last_check = ctx.runtime_values.get(FARM_ORDER_LAST_CHECK_KEY)
-        if last_check is None:
-            ctx.runtime_values[FARM_ORDER_LAST_CHECK_KEY] = now
-        elif now - float(last_check) >= interval_sec:
-            reasons.append(f"每{int(round(interval_sec))}秒")
+    def collect_reasons(modes: set[str], startup_key: str, last_check_key: str) -> List[str]:
+        reasons: List[str] = []
+        if "startup" in modes and not bool(ctx.runtime_values.get(startup_key)):
+            reasons.append("启动时执行")
+            ctx.runtime_values[startup_key] = True
+        if "after_plant" in modes and planted:
+            reasons.append("种植完成后")
+        if "red_exclamation" in modes and red_due:
+            reasons.append("红色感叹号")
+        if "interval" in modes:
+            last_check = ctx.runtime_values.get(last_check_key)
+            if last_check is None:
+                ctx.runtime_values[last_check_key] = now
+            elif now - float(last_check) >= interval_sec:
+                reasons.append(f"每{int(round(interval_sec))}秒")
+        if reasons:
+            ctx.runtime_values[last_check_key] = now
+        return reasons
 
-    if not reasons:
+    order_reasons = collect_reasons(order_modes, FARM_ORDER_STARTUP_DONE_KEY, FARM_ORDER_LAST_CHECK_KEY)
+    truck_reasons = collect_reasons(truck_modes, FARM_TRUCK_STARTUP_DONE_KEY, FARM_TRUCK_LAST_CHECK_KEY)
+    if not order_reasons and not truck_reasons:
         return
-    ctx.runtime_values[FARM_ORDER_LAST_CHECK_KEY] = now
-    log(with_action_remark(f"farm_order: trigger={','.join(reasons)}", action))
-    process_farm_order(ctx, action)
+    trigger_parts: List[str] = []
+    if order_reasons:
+        trigger_parts.append("order=" + ",".join(order_reasons))
+    if truck_reasons:
+        trigger_parts.append("truck=" + ",".join(truck_reasons))
+    log(with_action_remark(f"farm_order: trigger {'; '.join(trigger_parts)}", action))
+
+    if not ensure_farm_dialog_open(ctx, action):
+        return
+    if order_reasons:
+        process_farm_order(ctx, action)
+    if truck_reasons:
+        process_farm_truck(ctx, action)
+    screenshot = capture_device_screenshot(ctx)
+    scales = farm_order_scales(action)
+    if not close_order_dialog(ctx, action, screenshot, scales):
+        log("farm_order: close button not found after order/truck flow")
 
 
 def execute_plant_seeds(ctx: RunContext, action: Dict[str, Any]) -> None:
@@ -6130,18 +6466,27 @@ def execute_plant_seeds(ctx: RunContext, action: Dict[str, Any]) -> None:
     before this action runs; when every seed fails/no template exists the action
     returns and leaves closing the dialog to the next plan action.
     """
-    seed_names = parse_ordered_seed_names(action.get("seeds"))
-    missing_seed_names = [
+    user_seed_names = parse_ordered_seed_names(action.get("seeds"))
+    truck_missing_names = [
+        str(name).strip()
+        for name in ctx.runtime_values.get(FARM_TRUCK_MISSING_SEEDS_KEY, [])
+        if str(name).strip()
+    ]
+    order_missing_names = [
         str(name).strip()
         for name in ctx.runtime_values.get(FARM_MISSING_SEEDS_KEY, [])
         if str(name).strip()
     ]
-    if missing_seed_names:
-        ordered_missing = []
-        for name in missing_seed_names:
-            if name not in ordered_missing:
-                ordered_missing.append(name)
-        seed_names = ordered_missing + [name for name in seed_names if name not in ordered_missing]
+    default_seed_names = parse_ordered_seed_names(action.get("default_seeds"))
+    if not default_seed_names:
+        default_seed_names = list(DEFAULT_SEED_ORDER)
+    # Priority: truck shortage > order shortage > user-selected SEED_ORDER > default seed order.
+    merged_seed_names: List[str] = []
+    for name in truck_missing_names + order_missing_names + user_seed_names + default_seed_names:
+        name = name.strip()
+        if name and name not in merged_seed_names:
+            merged_seed_names.append(name)
+    seed_names = merged_seed_names
     if ctx.dry_run:
         log(with_action_remark(
             f"[DRY-RUN] plant_seeds order={seed_names} templates={action.get('template_dir') or '../image_templates/farm/seeds_click'}",
