@@ -48,8 +48,20 @@
         "灵神兰"
       ],
       "multiple": true,
-      "note": "按选择顺序（从上到下）优先种植，可多选；先选先种；没有可用种子时自动关闭种子背包继续执行",
+      "note": "按选择顺序（从上到下）优先种植，可多选；先选先种；订单缺少的作物会自动排到最前面尝试；没有可用种子时自动关闭种子背包继续执行",
       "icon_dir": "farm/seeds"
+    },
+    {
+      "name": "ORDER_TRIGGERS",
+      "value": "启动时执行,种植完成后,红色感叹号,每5分钟",
+      "options": [
+        "启动时执行",
+        "种植完成后",
+        "红色感叹号",
+        "每5分钟"
+      ],
+      "multiple": true,
+      "note": "订单检查触发方式，可多选：启动时执行=脚本启动后执行一次（默认勾选，取消则不启动执行）；种植完成后=成功种植后执行一次；红色感叹号=农夫旁出现红叹号时执行一次；每5分钟=距上次检查满5分钟执行一次；全部取消则不检查订单"
     }
   ],
   "actions": [
@@ -58,6 +70,50 @@
         {
           "type": "log",
           "message": "农场收菜+种植开始：请先停在农场界面（能看到作物/农田气泡）"
+        },
+        {
+          "type": "farm_order",
+          "triggers": "${ORDER_TRIGGERS}",
+          "interval_sec": 300,
+          "scales": [
+            0.55,
+            0.6,
+            0.65,
+            0.7,
+            0.75,
+            0.8,
+            0.85,
+            0.9,
+            0.95,
+            1.0,
+            1.05,
+            1.1,
+            1.15,
+            1.2,
+            1.25,
+            1.3
+          ],
+          "threshold": 0.85,
+          "deliver_color_threshold": 0.78,
+          "order_seed_threshold": 0.88,
+          "order_badge_green_threshold": 0.18,
+          "ui_match_downsample": 0.35,
+          "magnifier_threshold": 0.82,
+          "red_exclamation_threshold": 0.85,
+          "open_wait_sec": 0.8,
+          "deliver_wait_sec": 0.8,
+          "reward_close_wait_sec": 0.6,
+          "close_wait_sec": 0.5,
+          "max_deliveries": 5,
+          "magnifier_template": "../image_templates/farm/order/magnifier.png",
+          "red_exclamation_template": "../image_templates/farm/order/red_exclamation.png",
+          "dialog_title_template": "../image_templates/farm/order/dialog_title.png",
+          "deliver_green_template": "../image_templates/farm/order/deliver_green.png",
+          "deliver_gray_template": "../image_templates/farm/order/deliver_gray.png",
+          "close_button_template": "../image_templates/farm/order/close_button.png",
+          "empty_text_template": "../image_templates/farm/order/empty_text.png",
+          "order_seed_dir": "../image_templates/farm/order/seeds",
+          "remark": "订单系统：按 ORDER_TRIGGERS 条件打开农场订单；满足要求连续交付并关闭奖励弹框；缺货记录缺少作物供下次种植优先；暂无订单/缺货直接关闭（货车逻辑后续实现）"
         },
         {
           "type": "while_image",

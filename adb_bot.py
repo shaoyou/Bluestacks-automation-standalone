@@ -2713,6 +2713,8 @@ def find_image_match(
             or item["shape_similarity"] >= min_shape_similarity
         )
     ]
+    if bool_value(action.get("prefer_leftmost")):
+        qualified = sorted(qualified, key=lambda item: (item["x"], item["y"]))
     if 0 <= index < len(qualified):
         return qualified[index], best_match
     return None, best_match
@@ -5627,6 +5629,445 @@ def parse_ordered_seed_names(raw_value: Any) -> List[str]:
     return names
 
 
+FARM_MISSING_SEEDS_KEY = "farm_order_missing_seeds"
+FARM_PLANTED_FLAG_KEY = "farm_planted_since_order_check"
+FARM_ORDER_LAST_CHECK_KEY = "farm_order_last_check_at"
+FARM_ORDER_RED_SEEN_KEY = "farm_order_red_seen"
+FARM_ORDER_STARTUP_DONE_KEY = "farm_order_startup_done"
+
+DEFAULT_ORDER_SCALES = [
+    0.55, 0.6, 0.65, 0.7, 0.75, 0.8, 0.85, 0.9, 0.95,
+    1.0, 1.05, 1.1, 1.15, 1.2, 1.25, 1.3,
+]
+ORDER_DELIVER_REF_WIDTH = 368.0
+ORDER_DELIVER_REF_HEIGHT = 160.0
+ORDER_SLOT_OFFSETS = [-121.0, 39.0, 199.0, 359.0]
+ORDER_SLOT_REF_TOP = -208.0
+ORDER_SEED_REF_SCALE = 1.5
+
+
+def match_template_on_screenshot(
+    ctx: RunContext,
+    screenshot: Image.Image,
+    template_path: Path,
+    *,
+    box: Optional[Tuple[int, int, int, int]] = None,
+    scales: Any = None,
+    threshold: float = 0.85,
+    min_color_similarity: Optional[float] = None,
+    prefer_leftmost: bool = False,
+    downsample: float = 1.0,
+) -> Optional[Dict[str, Any]]:
+    """Match a template against one already-captured screenshot (no device click).
+
+    downsample < 1 runs the FFT on a smaller copy for fast full-screen UI state
+    checks; returned coordinates and scale are converted back to the original
+    screenshot pixels.
+    """
+    if not template_path.is_file():
+        return None
+    downsample = max(0.2, min(1.0, float(downsample)))
+    width, height = screenshot.size
+    if box is None:
+        left, top, right, bottom = 0, 0, width, height
+    else:
+        left, top, right, bottom = [int(round(value)) for value in box]
+        left = max(0, min(width - 1, left))
+        top = max(0, min(height - 1, top))
+        right = max(left + 2, min(width, right))
+        bottom = max(top + 2, min(height, bottom))
+    base_scales = [float(item) for item in (scales if scales else [1.0]) if float(item) > 0]
+    if not base_scales:
+        base_scales = [1.0]
+    if downsample < 1.0:
+        small_size = (max(2, int(round(width * downsample))), max(2, int(round(height * downsample))))
+        work_image = screenshot.resize(small_size, Image.Resampling.BILINEAR)
+        sx = small_size[0] / float(width)
+        sy = small_size[1] / float(height)
+        s_left = max(0, min(small_size[0] - 1, int(round(left * sx))))
+        s_top = max(0, min(small_size[1] - 1, int(round(top * sy))))
+        s_right = max(s_left + 2, min(small_size[0], int(round(right * sx))))
+        s_bottom = max(s_top + 2, min(small_size[1], int(round(bottom * sy))))
+        work_box = (s_left, s_top, s_right, s_bottom)
+        work_scales = [scale * downsample for scale in base_scales]
+    else:
+        work_image = screenshot
+        work_box = (left, top, right, bottom)
+        work_scales = base_scales
+        sx = sy = 1.0
+    cropped = work_image.crop(work_box)
+    search = PreparedSearchImage(
+        crop_box=work_box,
+        rgb=np.asarray(cropped.convert("RGB"), dtype=np.float32),
+        gray=np.asarray(cropped.convert("L"), dtype=np.float32),
+    )
+    match_action: Dict[str, Any] = {
+        "type": "if_image",
+        "template": str(template_path),
+        "threshold": threshold,
+        "scales": work_scales,
+        "match_profile": "balanced",
+        "template_is_device_pixels": True,
+        "disable_contextual_cancel_template": True,
+        "disable_resolution_template_variants": True,
+        "prefer_leftmost": prefer_leftmost,
+    }
+    if min_color_similarity is not None:
+        match_action["min_color_similarity"] = min_color_similarity
+    match_action = prepare_image_match_profile(match_action, "if_image", threshold, 0.1)
+    try:
+        variants = get_prepared_template_variants(
+            ctx,
+            template_path,
+            match_action,
+            (search.gray.shape[1], search.gray.shape[0]),
+        )
+        match, _best = find_image_match(
+            search,
+            variants,
+            threshold,
+            0,
+            match_action,
+        )
+    except BotError:
+        return None
+    if match is None:
+        return None
+    match = dict(match)
+    match["x"] = float(match["x"]) / sx
+    match["y"] = float(match["y"]) / sy
+    match["width"] = float(match["width"]) / sx
+    match["height"] = float(match["height"]) / sy
+    match["scale"] = float(match["scale"]) / downsample
+    match["template_name"] = template_path.name
+    return match
+
+
+def parse_order_trigger_modes(raw_value: Any) -> set[str]:
+    if isinstance(raw_value, list):
+        tokens = [str(item) for item in raw_value]
+    else:
+        tokens = re.split(r"[,，、;；|\n]+", str(raw_value or ""))
+    modes: set[str] = set()
+    for token in tokens:
+        text = token.strip().lower()
+        if not text:
+            continue
+        if text in {"启动时", "启动时执行一次", "启动", "startup", "start", "on_start", "onstart"} or "启动" in text:
+            modes.add("startup")
+        elif text in {"种植完成后", "after_plant", "afterplant", "plant"} or "种植完成" in text:
+            modes.add("after_plant")
+        elif text in {"红色感叹号", "red_exclamation", "redexclamation", "red", "exclamation", "感叹号"} or "感叹号" in text:
+            modes.add("red_exclamation")
+        elif text in {"每5分钟", "each_5min", "every_5min", "every5min", "5min", "interval", "定时"} or "5分钟" in text:
+            modes.add("interval")
+    return modes
+
+
+def resolve_order_template_path(ctx: RunContext, action: Dict[str, Any], field: str, default_path: str) -> Path:
+    return resolve_action_file_path(ctx, str(action.get(field) or default_path))
+
+
+def identify_order_missing_crops(
+    ctx: RunContext,
+    screenshot: Image.Image,
+    action: Dict[str, Any],
+    button_match: Dict[str, Any],
+    seed_templates: List[Path],
+    index: int,
+) -> Tuple[List[Dict[str, Any]], List[str]]:
+    scale_w = float(button_match.get("width", ORDER_DELIVER_REF_WIDTH)) / ORDER_DELIVER_REF_WIDTH
+    scale_h = float(button_match.get("height", ORDER_DELIVER_REF_HEIGHT)) / ORDER_DELIVER_REF_HEIGHT
+    scale = max(0.2, (scale_w + scale_h) / 2.0)
+    button_x = float(button_match.get("x", 0.0))
+    button_y = float(button_match.get("y", 0.0))
+    seed_scale = ORDER_SEED_REF_SCALE * scale
+    seed_scales = [round(seed_scale * factor, 4) for factor in (0.94, 1.0, 1.06)]
+    threshold = float(action.get("order_seed_threshold", 0.88))
+    badge_green_threshold = float(action.get("order_badge_green_threshold", 0.18))
+    slot_offsets = action.get("order_slot_offsets")
+    if not isinstance(slot_offsets, list) or not slot_offsets:
+        slot_offsets = ORDER_SLOT_OFFSETS
+    present: List[Dict[str, Any]] = []
+    missing_names: List[str] = []
+    for slot_offset in slot_offsets:
+        try:
+            offset = float(slot_offset)
+        except (TypeError, ValueError):
+            continue
+        box_left = button_x + (offset - 16.0) * scale
+        box_top = button_y + (ORDER_SLOT_REF_TOP - 16.0) * scale
+        box_right = box_left + (144.0 + 32.0) * scale
+        box_bottom = box_top + (144.0 + 32.0) * scale
+        best_match: Optional[Dict[str, Any]] = None
+        best_name: Optional[str] = None
+        for template_path in seed_templates:
+            match = match_template_on_screenshot(
+                ctx,
+                screenshot,
+                template_path,
+                box=(box_left, box_top, box_right, box_bottom),
+                scales=seed_scales,
+                threshold=threshold,
+            )
+            if match is not None and (
+                best_match is None or float(match.get("similarity", 0.0)) > float(best_match.get("similarity", 0.0))
+            ):
+                best_match = match
+                best_name = template_path.stem
+        if best_match is None or best_name is None:
+            break
+        badge_left = int(round(float(best_match.get("x", 0.0)) + 6.0 * scale))
+        badge_right = int(round(float(best_match.get("x", 0.0)) + 138.0 * scale))
+        badge_top = int(round(button_y - 110.0 * scale))
+        badge_bottom = int(round(button_y - 66.0 * scale))
+        width, height = screenshot.size
+        badge_left = max(0, min(width - 1, badge_left))
+        badge_top = max(0, min(height - 1, badge_top))
+        badge_right = max(badge_left + 1, min(width, badge_right))
+        badge_bottom = max(badge_top + 1, min(height, badge_bottom))
+        badge = np.asarray(screenshot.crop((badge_left, badge_top, badge_right, badge_bottom)).convert("RGB"), dtype=np.float32)
+        if badge.size == 0:
+            green_fraction = 0.0
+        else:
+            green_mask = (
+                (badge[..., 1] > 120.0)
+                & (badge[..., 1] > badge[..., 0] + 25.0)
+                & (badge[..., 1] > badge[..., 2] + 15.0)
+            )
+            green_fraction = float(green_mask.mean())
+        is_missing = green_fraction < badge_green_threshold
+        present.append(
+            {
+                "name": best_name,
+                "missing": is_missing,
+                "green_fraction": round(green_fraction, 3),
+                "similarity": round(float(best_match.get("similarity", 0.0)), 3),
+            }
+        )
+        if is_missing:
+            missing_names.append(best_name)
+    return present, missing_names
+
+
+def close_order_dialog(ctx: RunContext, action: Dict[str, Any], screenshot: Image.Image, scales: List[float]) -> bool:
+    close_path = resolve_order_template_path(ctx, action, "close_button_template", "../image_templates/farm/order/close_button.png")
+    close_match = match_template_on_screenshot(
+        ctx,
+        screenshot,
+        close_path,
+        scales=scales,
+        threshold=float(action.get("threshold", 0.85)),
+        downsample=float(action.get("ui_match_downsample", 0.35)),
+    )
+    if close_match is None:
+        log("farm_order: close button not found")
+        return False
+    center_x = float(close_match.get("x", 0.0)) + float(close_match.get("width", 0.0)) / 2.0
+    center_y = float(close_match.get("y", 0.0)) + float(close_match.get("height", 0.0)) / 2.0
+    x, y = tap_absolute(ctx, int(round(center_x)), int(round(center_y)))
+    log(f"farm_order: click close at ({x},{y})")
+    wait_sec = float(action.get("close_wait_sec", 0.5))
+    if wait_sec > 0:
+        time.sleep(wait_sec)
+    return True
+
+
+def process_farm_order(ctx: RunContext, action: Dict[str, Any]) -> None:
+    scales = action.get("scales")
+    if not isinstance(scales, list) or not scales:
+        scales = list(DEFAULT_ORDER_SCALES)
+    scales = [float(item) for item in scales if float(item) > 0]
+    if not scales:
+        scales = list(DEFAULT_ORDER_SCALES)
+    threshold = float(action.get("threshold", 0.85))
+    color_threshold = float(action.get("deliver_color_threshold", 0.78))
+    open_wait = max(0.0, float(action.get("open_wait_sec", 0.8)))
+    deliver_wait = max(0.0, float(action.get("deliver_wait_sec", 0.8)))
+    reward_close_wait = max(0.0, float(action.get("reward_close_wait_sec", 0.6)))
+    max_deliveries = max(1, int(action.get("max_deliveries", 5)))
+
+    title_path = resolve_order_template_path(ctx, action, "dialog_title_template", "../image_templates/farm/order/dialog_title.png")
+    green_path = resolve_order_template_path(ctx, action, "deliver_green_template", "../image_templates/farm/order/deliver_green.png")
+    gray_path = resolve_order_template_path(ctx, action, "deliver_gray_template", "../image_templates/farm/order/deliver_gray.png")
+    empty_path = resolve_order_template_path(ctx, action, "empty_text_template", "../image_templates/farm/order/empty_text.png")
+    magnifier_path = resolve_order_template_path(ctx, action, "magnifier_template", "../image_templates/farm/order/magnifier.png")
+    seed_dir = resolve_action_file_path(ctx, str(action.get("order_seed_dir") or "../image_templates/farm/order/seeds"))
+    seed_templates = sorted(seed_dir.glob("*.png"))
+
+    ui_downsample = float(action.get("ui_match_downsample", 0.35))
+    screenshot = capture_device_screenshot(ctx)
+    title_match = match_template_on_screenshot(ctx, screenshot, title_path, scales=scales, threshold=threshold, downsample=ui_downsample)
+    if title_match is None:
+        magnifier_scales = action.get("magnifier_scales") or scales
+        magnifier = match_template_on_screenshot(
+            ctx,
+            screenshot,
+            magnifier_path,
+            scales=list(magnifier_scales),
+            threshold=float(action.get("magnifier_threshold", 0.82)),
+            prefer_leftmost=True,
+            downsample=ui_downsample,
+        )
+        if magnifier is None:
+            log("farm_order: magnifier above fork farmer not found; skip")
+            return
+        center_x = float(magnifier.get("x", 0.0)) + float(magnifier.get("width", 0.0)) / 2.0
+        center_y = float(magnifier.get("y", 0.0)) + float(magnifier.get("height", 0.0)) / 2.0
+        x, y = tap_absolute(ctx, int(round(center_x)), int(round(center_y)))
+        log(f"farm_order: click fork-farmer magnifier at ({x},{y})")
+        if open_wait > 0:
+            time.sleep(open_wait)
+        screenshot = capture_device_screenshot(ctx)
+        title_match = match_template_on_screenshot(ctx, screenshot, title_path, scales=scales, threshold=threshold, downsample=ui_downsample)
+        if title_match is None:
+            log("farm_order: order dialog did not open; skip")
+            return
+
+    deliveries = 0
+    while deliveries < max_deliveries:
+        check_stop(ctx)
+        screenshot = capture_device_screenshot(ctx)
+        green_match = match_template_on_screenshot(
+            ctx,
+            screenshot,
+            green_path,
+            scales=scales,
+            threshold=threshold,
+            min_color_similarity=color_threshold,
+            downsample=ui_downsample,
+        )
+        gray_match = match_template_on_screenshot(
+            ctx,
+            screenshot,
+            gray_path,
+            scales=scales,
+            threshold=threshold,
+            min_color_similarity=color_threshold,
+            downsample=ui_downsample,
+        )
+        state = ""
+        deliver_match: Optional[Dict[str, Any]] = None
+        if green_match is not None and gray_match is not None:
+            if float(green_match.get("similarity", 0.0)) >= float(gray_match.get("similarity", 0.0)):
+                state, deliver_match = "green", green_match
+            else:
+                state, deliver_match = "gray", gray_match
+        elif green_match is not None:
+            state, deliver_match = "green", green_match
+        elif gray_match is not None:
+            state, deliver_match = "gray", gray_match
+
+        if state == "green" and deliver_match is not None:
+            center_x = float(deliver_match.get("x", 0.0)) + float(deliver_match.get("width", 0.0)) / 2.0
+            center_y = float(deliver_match.get("y", 0.0)) + float(deliver_match.get("height", 0.0)) / 2.0
+            x, y = tap_absolute(ctx, int(round(center_x)), int(round(center_y)))
+            log(with_action_remark(f"farm_order: order deliverable -> click deliver at ({x},{y})", action))
+            deliveries += 1
+            if deliver_wait > 0:
+                time.sleep(deliver_wait)
+            button_scale = max(
+                0.2,
+                (float(deliver_match.get("width", ORDER_DELIVER_REF_WIDTH)) / ORDER_DELIVER_REF_WIDTH
+                 + float(deliver_match.get("height", ORDER_DELIVER_REF_HEIGHT)) / ORDER_DELIVER_REF_HEIGHT) / 2.0,
+            )
+            blank_x = int(round(center_x + 342.0 * button_scale))
+            blank_y = int(round(center_y - 252.0 * button_scale))
+            bx, by = tap_absolute(ctx, blank_x, blank_y)
+            log(f"farm_order: click blank reward area at ({bx},{by})")
+            ctx.runtime_values[FARM_MISSING_SEEDS_KEY] = []
+            if reward_close_wait > 0:
+                time.sleep(reward_close_wait)
+            continue
+
+        if state == "gray" and deliver_match is not None:
+            present, missing_names = identify_order_missing_crops(
+                ctx,
+                screenshot,
+                action,
+                deliver_match,
+                seed_templates,
+                deliveries,
+            )
+            ctx.runtime_values[FARM_MISSING_SEEDS_KEY] = list(missing_names)
+            present_text = ", ".join(
+                f"{item['name']}{'(缺)' if item['missing'] else '(足)'}" for item in present
+            ) or "未识别"
+            missing_text = ",".join(missing_names) or "无"
+            log(with_action_remark(
+                f"farm_order: order not deliverable (items={present_text}); missing=[{missing_text}] -> next planting prioritized",
+                action,
+            ))
+            close_order_dialog(ctx, action, screenshot, scales)
+            return
+
+        empty_match = match_template_on_screenshot(ctx, screenshot, empty_path, scales=scales, threshold=threshold, downsample=ui_downsample)
+        if empty_match is not None:
+            log(with_action_remark("farm_order: no farm order available; close dialog", action))
+            ctx.runtime_values[FARM_MISSING_SEEDS_KEY] = []
+            close_order_dialog(ctx, action, screenshot, scales)
+            return
+
+        log(with_action_remark("farm_order: neither deliver button nor empty-order text found; close dialog", action))
+        close_order_dialog(ctx, action, screenshot, scales)
+        return
+
+    log(with_action_remark(f"farm_order: reached max_deliveries={max_deliveries}; close dialog", action))
+    screenshot = capture_device_screenshot(ctx)
+    close_order_dialog(ctx, action, screenshot, scales)
+
+
+def execute_farm_order(ctx: RunContext, action: Dict[str, Any]) -> None:
+    modes = parse_order_trigger_modes(action.get("triggers"))
+    if ctx.dry_run:
+        log(with_action_remark(f"[DRY-RUN] farm_order triggers={sorted(modes)} interval={action.get('interval_sec', 300)}s", action))
+        return
+    if not modes:
+        return
+    now = time.time()
+    interval_sec = max(1.0, float(action.get("interval_sec", 300.0)))
+    planted = bool(ctx.runtime_values.pop(FARM_PLANTED_FLAG_KEY, False))
+    reasons: List[str] = []
+    if "startup" in modes and not bool(ctx.runtime_values.get(FARM_ORDER_STARTUP_DONE_KEY)):
+        reasons.append("启动时执行")
+        ctx.runtime_values[FARM_ORDER_STARTUP_DONE_KEY] = True
+    if "after_plant" in modes and planted:
+        reasons.append("种植完成后")
+
+    red_match: Optional[Dict[str, Any]] = None
+    if "red_exclamation" in modes:
+        red_path = resolve_order_template_path(ctx, action, "red_exclamation_template", "../image_templates/farm/order/red_exclamation.png")
+        red_scales = action.get("red_scales") or action.get("magnifier_scales") or action.get("scales") or DEFAULT_ORDER_SCALES
+        screenshot = capture_device_screenshot(ctx)
+        red_match = match_template_on_screenshot(
+            ctx,
+            screenshot,
+            red_path,
+            scales=list(red_scales),
+            threshold=float(action.get("red_exclamation_threshold", 0.85)),
+            downsample=float(action.get("red_match_downsample", action.get("ui_match_downsample", 0.35))),
+        )
+        if red_match is not None:
+            if not bool(ctx.runtime_values.get(FARM_ORDER_RED_SEEN_KEY)):
+                reasons.append("红色感叹号")
+                ctx.runtime_values[FARM_ORDER_RED_SEEN_KEY] = True
+        else:
+            ctx.runtime_values[FARM_ORDER_RED_SEEN_KEY] = False
+
+    if "interval" in modes:
+        last_check = ctx.runtime_values.get(FARM_ORDER_LAST_CHECK_KEY)
+        if last_check is None:
+            ctx.runtime_values[FARM_ORDER_LAST_CHECK_KEY] = now
+        elif now - float(last_check) >= interval_sec:
+            reasons.append(f"每{int(round(interval_sec))}秒")
+
+    if not reasons:
+        return
+    ctx.runtime_values[FARM_ORDER_LAST_CHECK_KEY] = now
+    log(with_action_remark(f"farm_order: trigger={','.join(reasons)}", action))
+    process_farm_order(ctx, action)
+
+
 def execute_plant_seeds(ctx: RunContext, action: Dict[str, Any]) -> None:
     """Try seed templates in the variable-provided order, planting the first available one.
 
@@ -5636,6 +6077,17 @@ def execute_plant_seeds(ctx: RunContext, action: Dict[str, Any]) -> None:
     returns and leaves closing the dialog to the next plan action.
     """
     seed_names = parse_ordered_seed_names(action.get("seeds"))
+    missing_seed_names = [
+        str(name).strip()
+        for name in ctx.runtime_values.get(FARM_MISSING_SEEDS_KEY, [])
+        if str(name).strip()
+    ]
+    if missing_seed_names:
+        ordered_missing = []
+        for name in missing_seed_names:
+            if name not in ordered_missing:
+                ordered_missing.append(name)
+        seed_names = ordered_missing + [name for name in seed_names if name not in ordered_missing]
     if ctx.dry_run:
         log(with_action_remark(
             f"[DRY-RUN] plant_seeds order={seed_names} templates={action.get('template_dir') or '../image_templates/farm/seeds_click'}",
@@ -5746,6 +6198,7 @@ def execute_plant_seeds(ctx: RunContext, action: Dict[str, Any]) -> None:
             return
         dialog_match = match_template(dialog_path, dialog_threshold, control_scales, dialog_timeout, dialog_interval)
         if dialog_match is None:
+            ctx.runtime_values[FARM_PLANTED_FLAG_KEY] = True
             log(with_action_remark(f"plant_seeds: '{name}' planted successfully", action))
             return
 
@@ -5794,6 +6247,8 @@ def execute_action(ctx: RunContext, action: Dict[str, Any]) -> None:
         execute_if_image(ctx, action)
     elif action_type == "plant_seeds":
         execute_plant_seeds(ctx, action)
+    elif action_type == "farm_order":
+        execute_farm_order(ctx, action)
     elif action_type == "while_image":
         execute_while_image(ctx, action)
     elif action_type == "if_red_light":

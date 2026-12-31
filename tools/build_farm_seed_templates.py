@@ -17,6 +17,7 @@ import csv
 import json
 from pathlib import Path
 
+import numpy as np
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -24,6 +25,7 @@ DEFAULT_ASSETS = ROOT / "outputs/bailian-heroes-assets-latest"
 FARM_DIR = ROOT / "image_templates/farm"
 SEEDS_DIR = FARM_DIR / "seeds"
 CLICK_DIR = FARM_DIR / "seeds_click"
+ORDER_SEEDS_DIR = FARM_DIR / "order" / "seeds"
 PLUS_BUTTON = FARM_DIR / "plus_button.png"
 
 SEED_SIZE = 96
@@ -103,6 +105,18 @@ def make_click_template(seed_image: Image.Image, plus_image: Image.Image) -> Ima
     return canvas
 
 
+def make_order_seed_template(seed_image: Image.Image) -> Image.Image:
+    """Mask the bottom part covered by the quantity badge in the order dialog."""
+    rgba = np.array(seed_image.convert("RGBA"), dtype=np.uint8)
+    alpha = rgba[..., 3]
+    ys, xs = np.where(alpha > 16)
+    if ys.size:
+        top, bottom = int(ys.min()), int(ys.max()) + 1
+        cut = top + int(round((bottom - top) * 0.68))
+        rgba[cut:, :, 3] = 0
+    return Image.fromarray(rgba)
+
+
 def build(assets_dir: Path = DEFAULT_ASSETS) -> dict:
     sources = best_sprite_sources(assets_dir)
     plus_image = Image.open(PLUS_BUTTON).convert("RGBA")
@@ -111,7 +125,8 @@ def build(assets_dir: Path = DEFAULT_ASSETS) -> dict:
 
     SEEDS_DIR.mkdir(parents=True, exist_ok=True)
     CLICK_DIR.mkdir(parents=True, exist_ok=True)
-    for folder in (SEEDS_DIR, CLICK_DIR):
+    ORDER_SEEDS_DIR.mkdir(parents=True, exist_ok=True)
+    for folder in (SEEDS_DIR, CLICK_DIR, ORDER_SEEDS_DIR):
         for old in folder.glob("*.png"):
             old.unlink()
 
@@ -128,8 +143,10 @@ def build(assets_dir: Path = DEFAULT_ASSETS) -> dict:
             seed_image = raw.convert("RGBA").resize((SEED_SIZE, SEED_SIZE), Image.Resampling.LANCZOS)
         seed_path = SEEDS_DIR / f"{name}.png"
         click_path = CLICK_DIR / f"{name}.png"
+        order_seed_path = ORDER_SEEDS_DIR / f"{name}.png"
         seed_image.save(seed_path, optimize=True)
         make_click_template(seed_image, plus_image).save(click_path, optimize=True)
+        make_order_seed_template(seed_image).save(order_seed_path, optimize=True)
         records.append(
             {
                 "name": name,
@@ -139,6 +156,7 @@ def build(assets_dir: Path = DEFAULT_ASSETS) -> dict:
                 "source": source["png_path"],
                 "template": f"seeds/{name}.png",
                 "click_template": f"seeds_click/{name}.png",
+                "order_template": f"order/seeds/{name}.png",
                 "order": order,
             }
         )

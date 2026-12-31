@@ -23,6 +23,7 @@
       "source": "icons/171ce2dbb/44013.png",
       "template": "seeds/白萝卜.png",
       "click_template": "seeds_click/白萝卜.png",
+      "order_template": "order/seeds/白萝卜.png",
       "order": 0
     },
     {
@@ -33,6 +34,7 @@
       "source": "icons/1237b2895/44014.png",
       "template": "seeds/胡萝卜.png",
       "click_template": "seeds_click/胡萝卜.png",
+      "order_template": "order/seeds/胡萝卜.png",
       "order": 1
     },
     {
@@ -43,6 +45,7 @@
       "source": "icons/13be43e69/44015.png",
       "template": "seeds/大白菜.png",
       "click_template": "seeds_click/大白菜.png",
+      "order_template": "order/seeds/大白菜.png",
       "order": 2
     },
     {
@@ -53,6 +56,7 @@
       "source": "icons/18e5fac8a/44016.png",
       "template": "seeds/大蒜.png",
       "click_template": "seeds_click/大蒜.png",
+      "order_template": "order/seeds/大蒜.png",
       "order": 3
     },
     {
@@ -63,6 +67,7 @@
       "source": "icons/1320f1380/44017.png",
       "template": "seeds/大葱.png",
       "click_template": "seeds_click/大葱.png",
+      "order_template": "order/seeds/大葱.png",
       "order": 4
     },
     {
@@ -73,6 +78,7 @@
       "source": "icons/16f51d989/44018.png",
       "template": "seeds/小雏菊.png",
       "click_template": "seeds_click/小雏菊.png",
+      "order_template": "order/seeds/小雏菊.png",
       "order": 5
     },
     {
@@ -83,6 +89,7 @@
       "source": "icons/194c48ab1/44019.png",
       "template": "seeds/玉米.png",
       "click_template": "seeds_click/玉米.png",
+      "order_template": "order/seeds/玉米.png",
       "order": 6
     },
     {
@@ -93,6 +100,7 @@
       "source": "icons/18e5fac8a/44020.png",
       "template": "seeds/蘑菇.png",
       "click_template": "seeds_click/蘑菇.png",
+      "order_template": "order/seeds/蘑菇.png",
       "order": 7
     },
     {
@@ -103,6 +111,7 @@
       "source": "icons/1faac302a/44021.png",
       "template": "seeds/葡萄.png",
       "click_template": "seeds_click/葡萄.png",
+      "order_template": "order/seeds/葡萄.png",
       "order": 8
     },
     {
@@ -113,6 +122,7 @@
       "source": "icons/19f3bfab7/44022.png",
       "template": "seeds/黄瓜.png",
       "click_template": "seeds_click/黄瓜.png",
+      "order_template": "order/seeds/黄瓜.png",
       "order": 9
     },
     {
@@ -123,6 +133,7 @@
       "source": "icons/19f3bfab7/44023.png",
       "template": "seeds/蒲公英.png",
       "click_template": "seeds_click/蒲公英.png",
+      "order_template": "order/seeds/蒲公英.png",
       "order": 10
     },
     {
@@ -133,6 +144,7 @@
       "source": "icons/16f51d989/44026.png",
       "template": "seeds/苹果.png",
       "click_template": "seeds_click/苹果.png",
+      "order_template": "order/seeds/苹果.png",
       "order": 11
     },
     {
@@ -143,6 +155,7 @@
       "source": "icons/194c48ab1/44027.png",
       "template": "seeds/橙子.png",
       "click_template": "seeds_click/橙子.png",
+      "order_template": "order/seeds/橙子.png",
       "order": 12
     },
     {
@@ -153,6 +166,7 @@
       "source": "icons/1bad474b1/44028.png",
       "template": "seeds/番茄.png",
       "click_template": "seeds_click/番茄.png",
+      "order_template": "order/seeds/番茄.png",
       "order": 13
     },
     {
@@ -163,6 +177,7 @@
       "source": "icons/13be43e69/44029.png",
       "template": "seeds/桃子.png",
       "click_template": "seeds_click/桃子.png",
+      "order_template": "order/seeds/桃子.png",
       "order": 14
     },
     {
@@ -173,6 +188,7 @@
       "source": "icons/194c48ab1/44036.png",
       "template": "seeds/郁金香.png",
       "click_template": "seeds_click/郁金香.png",
+      "order_template": "order/seeds/郁金香.png",
       "order": 15
     },
     {
@@ -183,6 +199,7 @@
       "source": "icons/1237b2895/44030.png",
       "template": "seeds/香蕉.png",
       "click_template": "seeds_click/香蕉.png",
+      "order_template": "order/seeds/香蕉.png",
       "order": 16
     },
     {
@@ -193,6 +210,7 @@
       "source": "icons/13be43e69/44031.png",
       "template": "seeds/豌豆.png",
       "click_template": "seeds_click/豌豆.png",
+      "order_template": "order/seeds/豌豆.png",
       "order": 17
     },
     {
@@ -203,6 +221,7 @@
       "source": "icons/13be43e69/44035.png",
       "template": "seeds/满天星.png",
       "click_template": "seeds_click/满天星.png",
+      "order_template": "order/seeds/满天星.png",
       "order": 18
     },
     {
@@ -213,6 +232,7 @@
       "source": "icons/11e15e7b1/44004.png",
       "template": "seeds/薰衣草.png",
       "click_template": "seeds_click/薰衣草.png",
+      "order_template": "order/seeds/薰衣草.png",
       "order": 19
     },
     {
@@ -223,6 +243,7 @@
       "source": "icons/18e5fac8a/44043.png",
       "template": "seeds/宝石花.png",
       "click_template": "seeds_click/宝石花.png",
+      "order_template": "order/seeds/宝石花.png",
       "order": 20
     },
     {
@@ -233,6 +254,7 @@
       "source": "icons/19f3bfab7/44048.png",
       "template": "seeds/牵牛花.png",
       "click_template": "seeds_click/牵牛花.png",
+      "order_template": "order/seeds/牵牛花.png",
       "order": 21
     },
     {
@@ -243,6 +265,7 @@
       "source": "icons/1faac302a/44044.png",
       "template": "seeds/红色秋菊.png",
       "click_template": "seeds_click/红色秋菊.png",
+      "order_template": "order/seeds/红色秋菊.png",
       "order": 22
     },
     {
@@ -253,6 +276,7 @@
       "source": "icons/16f51d989/44038.png",
       "template": "seeds/辣椒.png",
       "click_template": "seeds_click/辣椒.png",
+      "order_template": "order/seeds/辣椒.png",
       "order": 23
     },
     {
@@ -263,6 +287,7 @@
       "source": "icons/140f68082/44039.png",
       "template": "seeds/西瓜.png",
       "click_template": "seeds_click/西瓜.png",
+      "order_template": "order/seeds/西瓜.png",
       "order": 24
     },
     {
@@ -273,6 +298,7 @@
       "source": "icons/194c48ab1/44040.png",
       "template": "seeds/草莓.png",
       "click_template": "seeds_click/草莓.png",
+      "order_template": "order/seeds/草莓.png",
       "order": 25
     },
     {
@@ -283,6 +309,7 @@
       "source": "icons/13be43e69/44041.png",
       "template": "seeds/天香百合.png",
       "click_template": "seeds_click/天香百合.png",
+      "order_template": "order/seeds/天香百合.png",
       "order": 26
     },
     {
@@ -293,6 +320,7 @@
       "source": "icons/140f68082/44042.png",
       "template": "seeds/南瓜.png",
       "click_template": "seeds_click/南瓜.png",
+      "order_template": "order/seeds/南瓜.png",
       "order": 27
     },
     {
@@ -303,6 +331,7 @@
       "source": "icons/194c48ab1/44006.png",
       "template": "seeds/小麦.png",
       "click_template": "seeds_click/小麦.png",
+      "order_template": "order/seeds/小麦.png",
       "order": 28
     },
     {
@@ -313,6 +342,7 @@
       "source": "icons/18e5fac8a/44008.png",
       "template": "seeds/蓝水晶树.png",
       "click_template": "seeds_click/蓝水晶树.png",
+      "order_template": "order/seeds/蓝水晶树.png",
       "order": 29
     },
     {
@@ -323,6 +353,7 @@
       "source": "icons/18e5fac8a/44009.png",
       "template": "seeds/红水晶树.png",
       "click_template": "seeds_click/红水晶树.png",
+      "order_template": "order/seeds/红水晶树.png",
       "order": 30
     },
     {
@@ -333,6 +364,7 @@
       "source": "icons/1a25b4881/44010.png",
       "template": "seeds/大嘴花.png",
       "click_template": "seeds_click/大嘴花.png",
+      "order_template": "order/seeds/大嘴花.png",
       "order": 31
     },
     {
@@ -343,6 +375,7 @@
       "source": "icons/13be43e69/44047.png",
       "template": "seeds/黄金树.png",
       "click_template": "seeds_click/黄金树.png",
+      "order_template": "order/seeds/黄金树.png",
       "order": 32
     },
     {
@@ -353,6 +386,7 @@
       "source": "icons/1bad474b1/44011.png",
       "template": "seeds/史莱姆瓜.png",
       "click_template": "seeds_click/史莱姆瓜.png",
+      "order_template": "order/seeds/史莱姆瓜.png",
       "order": 33
     },
     {
@@ -363,6 +397,7 @@
       "source": "icons/1237b2895/44007.png",
       "template": "seeds/火灵仙莲.png",
       "click_template": "seeds_click/火灵仙莲.png",
+      "order_template": "order/seeds/火灵仙莲.png",
       "order": 34
     },
     {
@@ -373,6 +408,7 @@
       "source": "icons/16f51d989/44005.png",
       "template": "seeds/灵神兰.png",
       "click_template": "seeds_click/灵神兰.png",
+      "order_template": "order/seeds/灵神兰.png",
       "order": 35
     }
   ],
