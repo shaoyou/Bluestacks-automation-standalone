@@ -5722,7 +5722,7 @@ def match_template_on_screenshot(
             match_action,
             (search.gray.shape[1], search.gray.shape[0]),
         )
-        match, _best = find_image_match(
+        match, best = find_image_match(
             search,
             variants,
             threshold,
@@ -5731,6 +5731,58 @@ def match_template_on_screenshot(
         )
     except BotError:
         return None
+    coarse = match if match is not None else best
+    if coarse is not None:
+        # Coarse scales (0.05 steps) can miss the exact UI scale by 0.01-0.02
+        # (for example 1080x1920 BlueStacks renders the order dialog at ~0.76,
+        # not 0.75). Refine around the coarse peak on a small crop.
+        coarse_scale = float(coarse.get("scale", work_scales[0])) / downsample
+        fine_base_scales: List[float] = []
+        for delta in (-0.03, -0.02, -0.01, 0.0, 0.01, 0.02, 0.03):
+            candidate_scale = coarse_scale + delta
+            if candidate_scale > 0.05:
+                fine_base_scales.append(round(candidate_scale, 4))
+        fine_work_scales = sorted(set(round(value * downsample, 4) for value in fine_base_scales if value > 0))
+        if fine_work_scales:
+            work_w, work_h = work_image.size
+            coarse_x = float(coarse.get("x", 0.0))
+            coarse_y = float(coarse.get("y", 0.0))
+            coarse_w = float(coarse.get("width", 1.0))
+            coarse_h = float(coarse.get("height", 1.0))
+            pad_x = max(4.0, coarse_w * 0.25)
+            pad_y = max(4.0, coarse_h * 0.25)
+            refine_left = max(0, int(np.floor(coarse_x - pad_x)))
+            refine_top = max(0, int(np.floor(coarse_y - pad_y)))
+            refine_right = min(work_w, int(np.ceil(coarse_x + coarse_w + pad_x)))
+            refine_bottom = min(work_h, int(np.ceil(coarse_y + coarse_h + pad_y)))
+            if refine_right - refine_left >= 2 and refine_bottom - refine_top >= 2:
+                refine_cropped = work_image.crop((refine_left, refine_top, refine_right, refine_bottom))
+                refine_search = PreparedSearchImage(
+                    crop_box=(refine_left, refine_top, refine_right, refine_bottom),
+                    rgb=np.asarray(refine_cropped.convert("RGB"), dtype=np.float32),
+                    gray=np.asarray(refine_cropped.convert("L"), dtype=np.float32),
+                )
+                refine_action = dict(match_action)
+                refine_action["scales"] = fine_work_scales
+                refine_action = prepare_image_match_profile(refine_action, "if_image", threshold, 0.1)
+                try:
+                    refine_variants = get_prepared_template_variants(
+                        ctx,
+                        template_path,
+                        refine_action,
+                        (refine_search.gray.shape[1], refine_search.gray.shape[0]),
+                    )
+                    refined, _refined_best = find_image_match(
+                        refine_search,
+                        refine_variants,
+                        threshold,
+                        0,
+                        refine_action,
+                    )
+                except BotError:
+                    refined = None
+                if refined is not None:
+                    match = refined
     if match is None:
         return None
     match = dict(match)
@@ -5816,7 +5868,9 @@ def identify_order_missing_crops(
                 best_match = match
                 best_name = template_path.stem
         if best_match is None or best_name is None:
-            break
+            # Unknown crop (template not in the 36 cached crops) or an empty
+            # slot; keep scanning later slots instead of stopping at the first gap.
+            continue
         badge_left = int(round(float(best_match.get("x", 0.0)) + 6.0 * scale))
         badge_right = int(round(float(best_match.get("x", 0.0)) + 138.0 * scale))
         badge_top = int(round(button_y - 110.0 * scale))
