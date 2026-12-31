@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { AlignLeft, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, CircleStop, Copy, Crosshair, FileCode2, FolderOpen, ImagePlus, LocateFixed, LockKeyhole, MonitorSmartphone, PanelsTopLeft, Pencil, Play, PlayCircle, Plus, RefreshCw, Save, ScanText, Search, SquareDashedMousePointer, TerminalSquare, Trash2, Upload, X } from "lucide-react";
 import { LogActions, LogPanel, PageHeading, PromptDialog, Toggle } from "../components/layout";
-import { newestFirstLog, updateVariables, type RunnerSelection, type ScriptVariable, type SharedProps } from "../app/shared";
+import { joinOrderedValues, newestFirstLog, parsePlanVariables, splitOrderedValues, updateVariables, type RunnerSelection, type ScriptVariable, type SharedProps } from "../app/shared";
 
 type ImageRegion = { x: number; y: number; width: number; height: number };
 type WheelTurn = { id: number; angle: string; seconds: string };
@@ -12,6 +12,93 @@ const EDITOR_INDENT = "  ";
 // 界面只展示脚本名，实际读写仍使用带 .json 的文件名。
 function planDisplayName(name: string) {
   return name.replace(/\.json$/i, "");
+}
+
+function OrderedMultiSelect({ options, value, onChange, ariaLabel, iconDir }: { options: string[]; value: string; onChange: (value: string) => void; ariaLabel: string; iconDir?: string }) {
+  const [open, setOpen] = useState(false);
+  const [icons, setIcons] = useState<Record<string, string>>({});
+  const rootRef = useRef<HTMLDivElement>(null);
+  const selected = splitOrderedValues(value);
+  const allOptions = [...options];
+  for (const item of selected) if (!allOptions.includes(item)) allOptions.push(item);
+  const optionsKey = allOptions.join("\u0000");
+  useEffect(() => {
+    if (!iconDir) { setIcons({}); return; }
+    let cancelled = false;
+    const folder = iconDir.replace(/\/+$/, "");
+    Promise.all(allOptions.map(async (option) => {
+      try {
+        const src = await window.bsManager.templatesImage(`${folder}/${option}.png`);
+        return [option, src ?? ""] as const;
+      } catch {
+        return [option, ""] as const;
+      }
+    })).then((entries) => {
+      if (cancelled) return;
+      setIcons(Object.fromEntries(entries.filter(([, src]) => Boolean(src))));
+    }).catch(() => { if (!cancelled) setIcons({}); });
+    return () => { cancelled = true; };
+  }, [iconDir, optionsKey]);
+  useEffect(() => {
+    if (!open) return;
+    const handlePointerDown = (event: MouseEvent) => { if (!rootRef.current?.contains(event.target as Node)) setOpen(false); };
+    const handleKeyDown = (event: KeyboardEvent) => { if (event.key === "Escape") setOpen(false); };
+    document.addEventListener("mousedown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => { document.removeEventListener("mousedown", handlePointerDown); document.removeEventListener("keydown", handleKeyDown); };
+  }, [open]);
+  const commit = (next: string[]) => onChange(joinOrderedValues(next));
+  const toggle = (option: string) => {
+    if (selected.includes(option)) commit(selected.filter((item) => item !== option));
+    else commit([...selected, option]);
+  };
+  const move = (index: number, delta: number) => {
+    const target = index + delta;
+    if (target < 0 || target >= selected.length) return;
+    const next = [...selected];
+    [next[index], next[target]] = [next[target], next[index]];
+    commit(next);
+  };
+  return <div className="ordered-select" ref={rootRef}>
+    <button type="button" className="ordered-select-trigger" aria-label={ariaLabel} aria-expanded={open} onClick={() => setOpen((current) => !current)}>
+      <span>{selected.length ? `已选 ${selected.length} 项（按序号优先）` : "请选择（可多选）"}</span>
+      <ChevronDown size={14} />
+    </button>
+    <div className="ordered-select-chips">
+      {selected.length === 0 && <span className="ordered-select-empty">未选择，点击上方下拉选择</span>}
+      {selected.map((item, index) => <div className="ordered-select-chip" key={item}>
+        <span className="ordered-select-order">{index + 1}</span>
+        {icons[item] ? <img className="ordered-select-chip-icon" src={icons[item]} alt="" /> : null}
+        <span className="ordered-select-name">{item}</span>
+        <button type="button" title="上移（提高优先级）" disabled={index === 0} onClick={() => move(index, -1)}><ChevronUp size={12} /></button>
+        <button type="button" title="下移（降低优先级）" disabled={index === selected.length - 1} onClick={() => move(index, 1)}><ChevronDown size={12} /></button>
+        <button type="button" title="移除" onClick={() => commit(selected.filter((_, itemIndex) => itemIndex !== index))}><X size={12} /></button>
+      </div>)}
+      {selected.length > 1 && <span className="ordered-select-hint">序号 1 优先级最高，按选择顺序从左到右执行</span>}
+    </div>
+    {open && <div className="ordered-select-menu" role="listbox" aria-multiselectable="true" aria-label={ariaLabel}>
+      {allOptions.map((option) => {
+        const index = selected.indexOf(option);
+        return <button type="button" role="option" aria-selected={index >= 0} key={option} className={index >= 0 ? "selected" : ""} onClick={() => toggle(option)}>
+          <span className="ordered-select-check">{index >= 0 ? index + 1 : ""}</span>
+          {icons[option] ? <img className="ordered-select-icon" src={icons[option]} alt="" /> : <span className="ordered-select-icon ordered-select-icon-fallback">{option.slice(0, 1)}</span>}
+          <span>{option}</span>
+        </button>;
+      })}
+    </div>}
+  </div>;
+}
+
+function VariableValueEditor({ variable, onChange, onCommit, ariaLabel }: { variable: ScriptVariable; onChange: (value: string) => void; onCommit?: () => void; ariaLabel: string }) {
+  if (variable.options && variable.options.length > 0) {
+    if (variable.multiple) return <OrderedMultiSelect options={variable.options} value={variable.value} onChange={onChange} ariaLabel={ariaLabel} iconDir={variable.icon_dir} />;
+    const optionList = !variable.value || variable.options.includes(variable.value) ? variable.options : [variable.value, ...variable.options];
+    return <select aria-label={ariaLabel} value={variable.value} onChange={(event) => onChange(event.target.value)}>
+      <option value="">未选择</option>
+      {optionList.map((option) => <option key={option} value={option}>{option}</option>)}
+    </select>;
+  }
+  return <input aria-label={ariaLabel} value={variable.value} placeholder="value" onChange={(event) => onChange(event.target.value)} onBlur={onCommit} />;
 }
 
 type IndentResult = { source: string; start: number; end: number };
@@ -416,9 +503,7 @@ export function ScriptsPage(props: SharedProps) {
   useEffect(() => {
     try {
       const raw = (JSON.parse(props.source) as { variables?: unknown }).variables;
-      if (Array.isArray(raw)) setVariables(raw.map((item) => ({ name: String((item as Record<string, unknown>).name ?? ""), value: String((item as Record<string, unknown>).value ?? ""), note: String((item as Record<string, unknown>).note ?? "") })));
-      else if (raw && typeof raw === "object") setVariables(Object.entries(raw as Record<string, unknown>).map(([name, value]) => ({ name, value: String(value), note: "" })));
-      else setVariables([]);
+      setVariables(parsePlanVariables(raw));
     } catch { setVariables([]); }
   }, [props.activePlan, props.source]);
   const applyVariables = () => {
@@ -798,7 +883,7 @@ export function ScriptsPage(props: SharedProps) {
       </div>}<div className="code-editor-body"><div ref={gutterRef} className="code-gutter" aria-hidden="true">{Array.from({ length: editorLineCount }, (_, index) => index + 1).join("\n")}</div><div className="code-editor-stage">{findHighlightSegments.length > 0 && <div className="code-highlight-viewport" aria-hidden="true"><pre ref={highlightRef} className="code-highlight">{findHighlightSegments.map((segment, index) => segment.match ? <mark key={index} className={`code-find-highlight${segment.current ? " current" : ""}`}>{segment.text}</mark> : <span key={index}>{segment.text}</span>)}</pre></div>}<textarea ref={editorRef} className="code-editor" aria-label="脚本 JSON 编辑器" spellCheck={false} wrap="off" value={props.source} onScroll={(event) => syncEditorScroll(event.currentTarget, gutterRef.current, highlightRef.current)} onSelect={(event) => { editorSelection.current = { start: event.currentTarget.selectionStart, end: event.currentTarget.selectionEnd }; }} onBlur={(event) => { editorSelection.current = { start: event.currentTarget.selectionStart, end: event.currentTarget.selectionEnd }; }} onChange={(event) => { editorSelection.current = { start: event.currentTarget.selectionStart, end: event.currentTarget.selectionEnd }; props.setSource(event.target.value); props.setNotice("正在编辑"); }} onDoubleClick={selectMatchingBracket} onKeyDown={(event) => { if (event.key === "Tab") { applyTabIndent(event); return; } if ((event.metaKey || event.ctrlKey) && event.key === "Enter") { event.preventDefault(); void runSnippet(); } }} /></div></div></section>
       <aside className="inspector">
         <section className="panel script-device-panel"><div className="panel-title"><span>编辑设备</span><span className={`run-state ${props.running[debugTaskId] ? "live" : ""}`}>{props.running[debugTaskId] ? "调试中" : "待命"}</span></div><div><select aria-label="编辑设备" value={editorDevice} onChange={(event) => setEditorDevice(event.target.value)}><option value="">选择设备</option>{props.devices.map((device) => <option key={device}>{device}</option>)}</select><div className="picker-actions">{!props.running["click-picker"] ? <button className="button secondary" onClick={startPicker}><Crosshair size={15} />开始取点</button> : <button className="button danger" onClick={() => void window.bsManager.stopTask("click-picker")}><CircleStop size={15} />停止取点</button>}<button className="button quiet" disabled={!props.pickedCoordinates.length} onClick={() => props.setPickedCoordinates([])}><Trash2 size={14} />清空</button></div>{props.pickedCoordinates.length > 0 && <div className="coordinate-list">{props.pickedCoordinates.map((point, index) => <div key={`${point.capturedAt}-${index}`}><code>x={point.x}, y={point.y}</code><span><button className="icon-button" title="插入点击" onClick={() => append({ type: "click", x: point.x, y: point.y, remark: `点击(${point.x},${point.y})` })}><Plus size={14} /></button><button className="icon-button" title="设为摇杆中心" onClick={() => { setWheelCenterX(String(point.x)); setWheelBottomInset(String(Math.max(0, captureSize.height - point.y))); }}><Crosshair size={14} /></button><button className="icon-button" title="复制坐标" onClick={() => void navigator.clipboard.writeText(`x=${point.x}, y=${point.y}`)}><Copy size={14} /></button></span></div>)}</div>}</div></section>
-        <section className="panel"><div className="panel-title"><span>运行变量</span><button className="icon-button" title="添加变量" onClick={() => setVariables([...variables, { name: "", value: "", note: "" }])}><Plus size={15} /></button></div><div className="variables">{variables.length === 0 && <p className="empty-note">此计划暂无变量。</p>}{variables.map((item, index) => <div className="variable-row" key={`${item.name}-${index}`}><input aria-label="变量名" value={item.name} placeholder="NAME" onChange={(event) => setVariables(variables.map((v, i) => i === index ? { ...v, name: event.target.value } : v))} /><input aria-label="变量值" value={item.value} placeholder="value" onChange={(event) => setVariables(variables.map((v, i) => i === index ? { ...v, value: event.target.value } : v))} /><input aria-label="变量备注" value={item.note} placeholder="备注" onChange={(event) => setVariables(variables.map((v, i) => i === index ? { ...v, note: event.target.value } : v))} /><button className="icon-button" title="删除变量" onClick={() => setVariables(variables.filter((_, i) => i !== index))}><Trash2 size={14} /></button></div>)}</div><button className="button secondary full" onClick={applyVariables}><Save size={15} />应用变量</button></section>
+        <section className="panel"><div className="panel-title"><span>运行变量</span><button className="icon-button" title="添加变量" onClick={() => setVariables([...variables, { name: "", value: "", note: "" }])}><Plus size={15} /></button></div><div className="variables">{variables.length === 0 && <p className="empty-note">此计划暂无变量。</p>}{variables.map((item, index) => <div className="variable-row" key={`${item.name}-${index}`}><input aria-label="变量名" value={item.name} placeholder="NAME" onChange={(event) => setVariables(variables.map((v, i) => i === index ? { ...v, name: event.target.value } : v))} /><VariableValueEditor variable={item} ariaLabel="变量值" onChange={(value) => setVariables(variables.map((v, i) => i === index ? { ...v, value } : v))} /><input aria-label="变量备注" value={item.note} placeholder="备注" onChange={(event) => setVariables(variables.map((v, i) => i === index ? { ...v, note: event.target.value } : v))} /><button className="icon-button" title="删除变量" onClick={() => setVariables(variables.filter((_, i) => i !== index))}><Trash2 size={14} /></button></div>)}</div><button className="button secondary full" onClick={applyVariables}><Save size={15} />应用变量</button></section>
         <section className="panel template-panel"><div className="panel-title"><span>图像模板</span><span className="counter">{templates.length}</span></div><div className="template-list">{templates.slice(0, 12).map((name) => <button key={name} title={name} onClick={() => setQuickTemplate(name)} className={quickTemplate === name ? "selected-template" : ""}><SquareDashedMousePointer size={14} />{name}</button>)}</div></section>
         <section className="panel quick-actions-panel"><div className="panel-title"><span>快捷插入</span></div><label>坐标<div className="quick-grid"><input aria-label="快捷 X" value={quickX} onChange={(event) => setQuickX(event.target.value)} /><input aria-label="快捷 Y" value={quickY} onChange={(event) => setQuickY(event.target.value)} /></div></label><button className="button secondary" onClick={() => append({ type: "click", x: Math.round(numeric(quickX, 540)), y: Math.round(numeric(quickY, 960)), remark: `点击(${quickX},${quickY})` })}>插入 click</button><label>等待秒数<div className="quick-grid"><input aria-label="等待秒数" value={quickSeconds} onChange={(event) => setQuickSeconds(event.target.value)} /><button className="button secondary" onClick={() => append({ type: "wait", seconds: Math.max(0, numeric(quickSeconds, 1)), remark: `等待${quickSeconds}秒` })}>插入 wait</button></div></label><label>文字识别<input aria-label="识别文字" value={quickText} onChange={(event) => setQuickText(event.target.value)} /></label><div className="quick-grid"><input aria-label="识别语言" value={quickTextLang} onChange={(event) => setQuickTextLang(event.target.value)} /><input aria-label="文字识别超时秒数" value={quickTextTimeout} onChange={(event) => setQuickTextTimeout(event.target.value)} /></div><button className="button secondary" onClick={() => append({ type: "find_text_click", text: quickText.trim() || "START", match: "contains", lang: quickTextLang.trim() || "eng", timeout_sec: Math.max(0.1, numeric(quickTextTimeout, 8)), interval_sec: 0.8, remark: `识别文字${quickText.trim() || "START"}并点击` })}><ScanText size={15} />插入 find_text_click</button></section>
         <section className="panel quick-actions-panel"><div className="panel-title"><span>图像识别</span></div><select aria-label="图像模板" value={quickTemplate} onChange={(event) => setQuickTemplate(event.target.value)}><option value="">选择图像模板</option>{templates.map((name) => <option key={name}>{name}</option>)}</select><div className="quick-grid"><button className="button secondary" disabled={!editorDevice} onClick={() => void capture("template")}><ImagePlus size={15} />截图裁图</button><button className="button secondary" disabled={!editorDevice} onClick={() => void capture("region")}><SquareDashedMousePointer size={15} />选择区域</button></div><div className="image-region-summary"><span>区域</span><code>{region ? `x=${region.x}, y=${region.y}, ${region.width} x ${region.height}` : `全屏 ${captureSize.width} x ${captureSize.height}`}</code>{region && <button className="icon-button" title="恢复全屏" onClick={() => setRegion(null)}><X size={14} /></button>}</div><div className="quick-grid"><input aria-label="图像阈值" value={quickThreshold} onChange={(event) => setQuickThreshold(event.target.value)} /><input aria-label="图像超时秒数" value={quickImageTimeout} onChange={(event) => setQuickImageTimeout(event.target.value)} /></div><Toggle label="仅预览不点击" checked={previewOnly} onChange={setPreviewOnly} /><div className="quick-grid"><button className="button secondary" onClick={() => insertImage("find_image")}>插入 find_image</button><button className="button secondary" onClick={() => insertImage("find_image_click")}>插入 find_image_click</button></div><button className="button secondary" onClick={() => insertImage("if_image")}>插入 if_image</button></section>
@@ -839,7 +924,7 @@ export function RunnerPage(props: SharedProps & { runnerId?: string; initialPlan
   useEffect(() => {
     if (!selection.plan) return setVariables([]);
     void window.bsManager.plansRead(selection.plan).then((text) => {
-      try { const raw = (JSON.parse(text) as { variables?: unknown }).variables; if (Array.isArray(raw)) setVariables(raw.map((item) => ({ name: String((item as Record<string, unknown>).name ?? ""), value: String((item as Record<string, unknown>).value ?? ""), note: String((item as Record<string, unknown>).note ?? "") }))); else if (raw && typeof raw === "object") setVariables(Object.entries(raw as Record<string, unknown>).map(([name, value]) => ({ name, value: String(value), note: "" }))); else setVariables([]); } catch { setVariables([]); }
+      try { const raw = (JSON.parse(text) as { variables?: unknown }).variables; setVariables(parsePlanVariables(raw)); } catch { setVariables([]); }
     }).catch((error) => props.setNotice(`读取变量失败: ${String(error)}`));
   }, [selection.plan]);
   useEffect(() => {
@@ -850,10 +935,10 @@ export function RunnerPage(props: SharedProps & { runnerId?: string; initialPlan
   const saveVariables = async (nextVariables = variables) => { if (!selection.plan) return; try { const text = await window.bsManager.plansRead(selection.plan); await window.bsManager.plansSave(selection.plan, updateVariables(text, nextVariables.filter((item) => item.name.trim()))); props.setNotice(`变量已保存到 ${selection.plan}`); } catch (error) { props.setNotice(`变量保存失败: ${String(error)}`); } };
   const start = () => { if (!props.runtime) return props.setNotice("运行环境尚未加载完成"); if (!selection.plan) return props.setNotice("请先选择一个计划文件"); const args = [`${props.runtime.root}/adb_bot.py`, "--plan", `${props.runtime.plansDir}/${selection.plan}`, "--adb", props.settings.adbPath, "--hdc", props.settings.hdcPath]; if (selection.device.trim()) args.push("--device", selection.device.trim()); props.setNotice(`${props.standalone ? "运行窗口" : "内置运行器"}正在启动`); void props.startTask(taskId, args); };
   const updateSelection = (next: Partial<RunnerSelection>) => setSelection((current) => ({ ...current, ...next }));
-  const updateVariable = (index: number, key: "value" | "note", value: string) => setVariables(variables.map((variable, variableIndex) => variableIndex === index ? { ...variable, [key]: value } : variable));
+  const updateVariable = (index: number, key: "value" | "note", value: string, save = false) => { const nextVariables = variables.map((variable, variableIndex) => variableIndex === index ? { ...variable, [key]: value } : variable); setVariables(nextVariables); if (save) void saveVariables(nextVariables); };
   return <div className={`page runner-page ${props.standalone ? "runner-page-standalone" : ""}`}>
     <PageHeading title={props.standalone ? "运行窗口" : "运行中心"} detail={props.standalone ? "此窗口的计划、设备、变量和日志均独立运行。" : "当前页面内置一个运行器；专业版可继续打开多个独立运行窗口并行执行。"}><button className="button secondary" onClick={() => void props.refreshDevices()}><RefreshCw size={16} />刷新设备</button>{!props.standalone && <button className="button primary" onClick={() => { if (!canMultiRun) { props.openLicenseActivation(); return; } void window.bsManager.openRunWindow(selection.plan).catch((error) => props.setNotice(`无法打开运行窗口: ${String(error)}`)); }}>{canMultiRun ? <PanelsTopLeft size={16} /> : <LockKeyhole size={16} />}{canMultiRun ? "多开运行" : "专业版多开"}</button>}</PageHeading>
     <div className="device-strip panel"><MonitorSmartphone size={18} /><strong>已发现 {props.devices.length} 个设备</strong><span>{props.devices.join("  ·  ") || "请检查 ADB 路径、模拟器或 USB 调试连接"}</span></div>
-    <section className="runner-card panel"><div className="runner-header"><div><span className="eyebrow">自动化进程</span><h2>{props.standalone ? `运行窗口 ${runnerId.slice(-6)}` : "内置运行器"}</h2></div><span className={`run-state ${running ? "live" : ""}`}>{running ? "运行中" : "待命"}</span></div><div className="runner-fields"><label>计划<select value={selection.plan} onChange={(event) => updateSelection({ plan: event.target.value })}>{props.plans.map((name) => <option key={name} value={name}>{planDisplayName(name)}</option>)}</select></label><label>设备<select value={selection.device} onChange={(event) => updateSelection({ device: event.target.value })}><option value="">选择设备</option>{props.devices.map((name) => <option key={name} value={name}>{name}</option>)}</select></label></div><div className="runner-actions">{!running ? <button className="button primary" disabled={!selection.plan} onClick={start}><Play size={16} />启动</button> : <button className="button danger" onClick={() => void window.bsManager.stopTask(taskId)}><CircleStop size={16} />停止</button>}</div><div className="runner-metrics"><span>循环 {cycles || "--"}</span><span>点击 {clicks}</span><span className={errors ? "metric-error" : ""}>错误 {errors}</span><label className="runner-profit">单次收益<input value={selection.profitPerCycle} onChange={(event) => updateSelection({ profitPerCycle: event.target.value })} /></label><span>预期 {expectedProfit}</span></div><section className="runner-variables"><div className="panel-title"><span>运行变量</span><button className="button quiet" onClick={() => void saveVariables()}><Save size={15} />保存变量</button></div>{variables.length ? <div className="runner-variable-list">{variables.map((variable, index) => <div key={`${variable.name}-${index}`}><strong>{variable.name}</strong><input aria-label={`${variable.name} 的值`} value={variable.value} onChange={(event) => updateVariable(index, "value", event.target.value)} onBlur={() => void saveVariables(variables)} /><input aria-label={`${variable.name} 的备注`} value={variable.note} placeholder="备注" onChange={(event) => updateVariable(index, "note", event.target.value)} onBlur={() => void saveVariables(variables)} /></div>)}</div> : <p className="empty-note padded-note">此计划暂无运行变量。</p>}</section><section className="runner-log"><div className="panel-title"><span>运行日志</span><LogActions text={rawLog} showRealtimeLogs={selection.showRealtimeLogs} onToggleRealtimeLogs={(showRealtimeLogs) => updateSelection({ showRealtimeLogs })} onClear={() => props.clearTaskLog(taskId)} /></div><pre className="log-output">{newestFirstLog(log) || "等待运行日志..."}</pre></section></section>
+    <section className="runner-card panel"><div className="runner-header"><div><span className="eyebrow">自动化进程</span><h2>{props.standalone ? `运行窗口 ${runnerId.slice(-6)}` : "内置运行器"}</h2></div><span className={`run-state ${running ? "live" : ""}`}>{running ? "运行中" : "待命"}</span></div><div className="runner-fields"><label>计划<select value={selection.plan} onChange={(event) => updateSelection({ plan: event.target.value })}>{props.plans.map((name) => <option key={name} value={name}>{planDisplayName(name)}</option>)}</select></label><label>设备<select value={selection.device} onChange={(event) => updateSelection({ device: event.target.value })}><option value="">选择设备</option>{props.devices.map((name) => <option key={name} value={name}>{name}</option>)}</select></label></div><div className="runner-actions">{!running ? <button className="button primary" disabled={!selection.plan} onClick={start}><Play size={16} />启动</button> : <button className="button danger" onClick={() => void window.bsManager.stopTask(taskId)}><CircleStop size={16} />停止</button>}</div><div className="runner-metrics"><span>循环 {cycles || "--"}</span><span>点击 {clicks}</span><span className={errors ? "metric-error" : ""}>错误 {errors}</span><label className="runner-profit">单次收益<input value={selection.profitPerCycle} onChange={(event) => updateSelection({ profitPerCycle: event.target.value })} /></label><span>预期 {expectedProfit}</span></div><section className="runner-variables"><div className="panel-title"><span>运行变量</span><button className="button quiet" onClick={() => void saveVariables()}><Save size={15} />保存变量</button></div>{variables.length ? <div className="runner-variable-list">{variables.map((variable, index) => <div key={`${variable.name}-${index}`}><strong>{variable.name}</strong><VariableValueEditor variable={variable} ariaLabel={`${variable.name} 的值`} onChange={(value) => updateVariable(index, "value", value, Boolean(variable.options?.length))} onCommit={() => void saveVariables(variables)} /><input aria-label={`${variable.name} 的备注`} value={variable.note} placeholder="备注" onChange={(event) => updateVariable(index, "note", event.target.value)} onBlur={() => void saveVariables(variables)} /></div>)}</div> : <p className="empty-note padded-note">此计划暂无运行变量。</p>}</section><section className="runner-log"><div className="panel-title"><span>运行日志</span><LogActions text={rawLog} showRealtimeLogs={selection.showRealtimeLogs} onToggleRealtimeLogs={(showRealtimeLogs) => updateSelection({ showRealtimeLogs })} onClear={() => props.clearTaskLog(taskId)} /></div><pre className="log-output">{newestFirstLog(log) || "等待运行日志..."}</pre></section></section>
   </div>;
 }

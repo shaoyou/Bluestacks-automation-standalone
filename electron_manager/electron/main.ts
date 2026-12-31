@@ -2065,11 +2065,16 @@ app.whenReady().then(() => {
     return `../image_templates/${name}`;
   });
   ipcMain.handle("templates:image", (_, rawName: string) => {
-    const name = path.basename(String(rawName || ""));
-    if (name.includes("/") || name.includes("\\") || !/\.(png|jpe?g|webp)$/i.test(name)) throw new Error("模板文件名无效");
-    const file = path.join(runtimeRoot(), "image_templates", name);
+    const relative = String(rawName || "").replace(/\\/g, "/").replace(/^\/+/, "");
+    const parts = relative.split("/").filter(Boolean);
+    if (!parts.length || parts.some((part) => part === "." || part === "..") || !/\.(png|jpe?g|webp)$/i.test(relative)) {
+      throw new Error("模板文件名无效");
+    }
+    const root = path.resolve(runtimeRoot(), "image_templates");
+    const file = path.resolve(root, ...parts);
+    if (!file.startsWith(`${root}${path.sep}`)) throw new Error("模板文件名无效");
     if (!existsSync(file)) return null;
-    const mime = /\.jpe?g$/i.test(name) ? "image/jpeg" : /\.webp$/i.test(name) ? "image/webp" : "image/png";
+    const mime = /\.jpe?g$/i.test(relative) ? "image/jpeg" : /\.webp$/i.test(relative) ? "image/webp" : "image/png";
     return `data:${mime};base64,${readFileSync(file).toString("base64")}`;
   });
   async function verifyDrawTemplate(templates: string[], region: { x: number; y: number; width: number; height: number }, threshold: number, device: string, templateImages: Array<string | null> = []): Promise<DrawTemplateVerification> {

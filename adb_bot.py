@@ -56,6 +56,10 @@ class BotError(RuntimeError):
     pass
 
 
+class BreakLoopSignal(Exception):
+    """Raised by a break_loop/stop_loop action to leave the nearest loop."""
+
+
 class DeviceError(BotError):
     """Device/ADB/HDC-level failure; the bot may recover once the link is back."""
 
@@ -399,7 +403,9 @@ def _parse_env_literal(raw_value: str) -> Any:
 def plan_variable_dictionary(raw_plan: Dict[str, Any]) -> Dict[str, str]:
     def variable_value_text(value: Any) -> str:
         if isinstance(value, str):
-            return value
+            # Values edited in the plan UI often pick up leading/trailing spaces
+            # (e.g. copying " 黄花" from the note). Trim so template lookups work.
+            return value.strip()
         return json.dumps(value, ensure_ascii=False)
 
     raw_variables = raw_plan.get("variables", [])
@@ -2069,8 +2075,36 @@ def load_template_image(path: Path) -> Image.Image:
         raise BotError(f"Failed to load template image {resolved}: {exc}") from exc
 
 
+def split_existing_template_paths(template_paths: List[Path]) -> Tuple[List[Path], List[Tuple[Path, str]]]:
+    """Split valid template files from missing/unreadable ones.
+
+    A missing template should never kill the whole bot (for example a seed
+    template missing from the runtime should simply skip that seed and let the
+    fallback chain continue). Callers treat an empty valid list as no match.
+    """
+    existing: List[Path] = []
+    missing: List[Tuple[Path, str]] = []
+    for path in template_paths:
+        try:
+            load_template_image(path)
+        except BotError as exc:
+            missing.append((path, str(exc)))
+        else:
+            existing.append(path)
+    return existing, missing
+
+
+def normalize_path_segments(raw_path: str) -> str:
+    """Trim accidental whitespace around path separators, e.g. 'seeds_click/ 黄花.png'."""
+    text = str(raw_path).strip()
+    if not text:
+        return text
+    parts = re.split(r"([/\\])", text)
+    return "".join(part if part in ("/", "\\") else part.strip() for part in parts)
+
+
 def resolve_action_file_path(ctx: RunContext, raw_path: str) -> Path:
-    candidate = Path(os.path.expanduser(raw_path))
+    candidate = Path(os.path.expanduser(normalize_path_segments(raw_path)))
     if candidate.is_absolute():
         return candidate
     for base in [ctx.plan_dir, Path.cwd()]:
@@ -3176,6 +3210,24 @@ def perform_find_image(
     confirm_attempts = settings["confirm_attempts"]
     confirm_interval_sec = settings["confirm_interval_sec"]
     log_template_progress = action.get("templates") is not None
+    existing_template_paths, missing_templates = split_existing_template_paths(template_paths)
+    if missing_templates:
+        missing_names = ", ".join(path.name for path, _error in missing_templates)
+        log(with_action_remark(f"{action_name} template image missing, skip: {missing_names}", action))
+    if not existing_template_paths:
+        log(with_action_remark(f"{action_name} skipped: no usable template image found; treat as not matched", action))
+        return {
+            "matched": False,
+            "match": None,
+            "best_similarity": 0.0,
+            "template_path": template_paths[0],
+            "threshold": threshold,
+            "preview_only": preview_only,
+            "dry_run": bool(ctx.dry_run),
+            "debug_paths": None,
+            "attempt": 0,
+        }
+    template_paths = existing_template_paths
     search_action = image_search_action(settings["match_action"], template_paths)
     minimum_template_size = required_template_search_size(ctx, template_paths, search_action)
     if ctx.dry_run:
@@ -3569,7 +3621,11 @@ def execute_while_image(ctx: RunContext, action: Dict[str, Any]) -> None:
                     action,
                 )
             )
-            execute_actions(ctx, actions)
+            try:
+                execute_actions(ctx, actions)
+            except BreakLoopSignal:
+                log(with_action_remark(f"while_image stopped early after {iteration} iteration(s)", action))
+                return
         log(with_action_remark(f"while_image reached max_iterations={max_iterations}; stop", action))
     finally:
         clear_if_image_match(ctx)
@@ -3789,9 +3845,19 @@ def start_background_check(ctx: RunContext, action: Dict[str, Any]) -> None:
     if isinstance(thread, threading.Thread) and thread.is_alive():
         return  # idempotent: the watcher keeps running across plan cycles
     template_paths = resolve_action_template_paths(ctx, action, "background_check")
+    template_paths, missing_templates = split_existing_template_paths(template_paths)
+    if missing_templates:
+        missing_names = ", ".join(path.name for path, _error in missing_templates)
+        log(with_action_remark(f"background_check template image missing, skip: {missing_names}", action))
     if not template_paths:
-        raise BotError("background_check requires at least one template")
+        log(with_action_remark("background_check skipped: no usable template image found", action))
+        return
     until_paths = resolve_background_check_until_paths(ctx, action)
+    if until_paths:
+        until_paths, missing_until = split_existing_template_paths(until_paths)
+        if missing_until:
+            missing_names = ", ".join(path.name for path, _error in missing_until)
+            log(with_action_remark(f"background_check until template image missing, skip: {missing_names}", action))
     stop_event = threading.Event()
     ctx.runtime_values[BG_CHECK_STOP_KEY] = stop_event
     worker = threading.Thread(
@@ -3839,13 +3905,16 @@ def execute_grab_loop(ctx: RunContext, action: Dict[str, Any]) -> None:
         action,
     ))
     rounds = 0
-    while loop_count < 0 or rounds < loop_count:
-        check_stop(ctx)
-        if watch_hit and ctx.runtime_values.get(BG_CHECK_HIT_KEY) is not None:
-            log(with_action_remark("background_check hit detected; abort grab loop early", action))
-            return
-        execute_actions(ctx, nested_actions)
-        rounds += 1
+    try:
+        while loop_count < 0 or rounds < loop_count:
+            check_stop(ctx)
+            if watch_hit and ctx.runtime_values.get(BG_CHECK_HIT_KEY) is not None:
+                log(with_action_remark("background_check hit detected; abort grab loop early", action))
+                return
+            execute_actions(ctx, nested_actions)
+            rounds += 1
+    except BreakLoopSignal:
+        log(with_action_remark(f"Grab loop stopped early after {rounds + 1} round(s)", action))
 
 
 def execute_if_background_hit(ctx: RunContext, action: Dict[str, Any]) -> None:
@@ -5527,6 +5596,172 @@ def execute_bag_appraise(ctx: RunContext, action: Dict[str, Any]) -> None:
     ))
 
 
+def parse_ordered_seed_names(raw_value: Any) -> List[str]:
+    """Parse an ordered seed list from string or list, keeping input order."""
+    if isinstance(raw_value, list):
+        parts = [str(item) for item in raw_value]
+    else:
+        text = str(raw_value or "").strip()
+        parts = []
+        if text.startswith("["):
+            try:
+                parsed = json.loads(text)
+            except json.JSONDecodeError:
+                parsed = None
+            if isinstance(parsed, list):
+                parts = [str(item) for item in parsed]
+        if not parts:
+            parts = re.split(r"[,，、;；|\n]+", text)
+    names: List[str] = []
+    seen: set[str] = set()
+    for part in parts:
+        name = part.strip()
+        if not name:
+            continue
+        if name.lower().endswith((".png", ".jpg", ".jpeg")):
+            name = name.rsplit(".", 1)[0].strip()
+        if name in seen:
+            continue
+        seen.add(name)
+        names.append(name)
+    return names
+
+
+def execute_plant_seeds(ctx: RunContext, action: Dict[str, Any]) -> None:
+    """Try seed templates in the variable-provided order, planting the first available one.
+
+    The seed_click templates are composites centered on the '+' button, so the
+    match center is the '+' click target. The seed dialog is expected to be open
+    before this action runs; when every seed fails/no template exists the action
+    returns and leaves closing the dialog to the next plan action.
+    """
+    seed_names = parse_ordered_seed_names(action.get("seeds"))
+    if ctx.dry_run:
+        log(with_action_remark(
+            f"[DRY-RUN] plant_seeds order={seed_names} templates={action.get('template_dir') or '../image_templates/farm/seeds_click'}",
+            action,
+        ))
+        return
+    if not seed_names:
+        log(with_action_remark("plant_seeds: empty seed list; skip planting", action))
+        return
+
+    seed_dir = resolve_action_file_path(ctx, str(action.get("template_dir") or "../image_templates/farm/seeds_click"))
+    use_path = resolve_action_file_path(ctx, str(action.get("use_template") or "../image_templates/farm/use_text.png"))
+    reset_path = resolve_action_file_path(ctx, str(action.get("reset_template") or "../image_templates/farm/reset_text.png"))
+    dialog_path = resolve_action_file_path(ctx, str(action.get("dialog_template") or "../image_templates/farm/seed_dialog_title.png"))
+
+    template_scales = action.get("scales")
+    control_scales = action.get("control_scales") or [0.65, 0.7, 0.75, 0.8, 0.85, 0.9, 0.95, 1.0]
+    match_profile = str(action.get("match_profile") or "balanced")
+    template_is_device_pixels = bool_value(action.get("template_is_device_pixels"), default=True)
+    seed_threshold = float(action.get("threshold", 0.82))
+    seed_timeout = float(action.get("seed_timeout_sec", 0.5))
+    seed_interval = float(action.get("seed_interval_sec", 0.25))
+    use_threshold = float(action.get("use_threshold", 0.8))
+    use_timeout = float(action.get("use_timeout_sec", 0.8))
+    use_interval = float(action.get("use_interval_sec", 0.3))
+    dialog_threshold = float(action.get("dialog_threshold", 0.78))
+    dialog_timeout = float(action.get("dialog_timeout_sec", 0.5))
+    dialog_interval = float(action.get("dialog_interval_sec", 0.25))
+    reset_threshold = float(action.get("reset_threshold", 0.8))
+    reset_timeout = float(action.get("reset_timeout_sec", 0.8))
+    reset_interval = float(action.get("reset_interval_sec", 0.3))
+    plus_clicks = max(1, int(action.get("plus_clicks", 5)))
+    plus_interval = max(0.0, float(action.get("plus_interval_sec", 0.12)))
+    after_use_wait = max(0.0, float(action.get("after_use_wait", 1.5)))
+    reset_wait = max(0.0, float(action.get("reset_wait", 0.4)))
+
+    def match_template(template_path: Path, threshold: float, scales: Any, timeout_sec: float, interval_sec: float) -> Optional[Dict[str, Any]]:
+        if not template_path.is_file():
+            return None
+        match_action: Dict[str, Any] = {
+            "type": "if_image",
+            "template": str(template_path),
+            "threshold": threshold,
+            "timeout_sec": timeout_sec,
+            "interval_sec": interval_sec,
+            "max_attempts": 1,
+            "match_profile": match_profile,
+            "template_is_device_pixels": template_is_device_pixels,
+            "disable_contextual_cancel_template": True,
+        }
+        if isinstance(action.get("region"), dict):
+            match_action["region"] = action["region"]
+        if scales is not None:
+            match_action["scales"] = scales
+        result = perform_find_image(
+            ctx,
+            match_action,
+            "plant_seeds",
+            matched_status="plant_match",
+            matched_note=template_path.name,
+            timeout_status="plant_miss",
+            timeout_note=template_path.name,
+            timeout_log_suffix="",
+            raise_on_timeout=False,
+        )
+        if result.get("dry_run") or not result.get("matched"):
+            return None
+        match = result.get("match")
+        return match if isinstance(match, dict) else None
+
+    def match_center(match: Dict[str, Any]) -> Tuple[int, int]:
+        center_x = int(round(float(match.get("x", 0)) + float(match.get("width", 0)) / 2.0))
+        center_y = int(round(float(match.get("y", 0)) + float(match.get("height", 0)) / 2.0))
+        return center_x, center_y
+
+    log(with_action_remark(f"plant_seeds: try order={seed_names}", action))
+    for name in seed_names:
+        check_stop(ctx)
+        seed_path = seed_dir / f"{name}.png"
+        if not seed_path.is_file():
+            log(f"plant_seeds: template missing, skip '{name}'")
+            continue
+        match = match_template(seed_path, seed_threshold, template_scales, seed_timeout, seed_interval)
+        if match is None:
+            log(f"plant_seeds: seed not found, skip '{name}'")
+            continue
+
+        click_x, click_y = match_center(match)
+        log(f"plant_seeds: matched '{name}', click + at ({click_x},{click_y}) x{plus_clicks}")
+        for _ in range(plus_clicks):
+            check_stop(ctx)
+            tap_absolute(ctx, click_x, click_y)
+            if plus_interval > 0:
+                time.sleep(plus_interval)
+
+        use_match = match_template(use_path, use_threshold, control_scales, use_timeout, use_interval)
+        if use_match is None:
+            log(f"plant_seeds: use button not found after selecting '{name}'")
+        else:
+            use_x, use_y = match_center(use_match)
+            use_x, use_y = tap_absolute(ctx, use_x, use_y)
+            log(f"plant_seeds: click use at ({use_x},{use_y})")
+        if after_use_wait > 0:
+            time.sleep(after_use_wait)
+
+        if not dialog_path.is_file():
+            log("plant_seeds: seed dialog template missing; stop trying seeds")
+            return
+        dialog_match = match_template(dialog_path, dialog_threshold, control_scales, dialog_timeout, dialog_interval)
+        if dialog_match is None:
+            log(with_action_remark(f"plant_seeds: '{name}' planted successfully", action))
+            return
+
+        log(f"plant_seeds: '{name}' unavailable/locked; reset and try next seed")
+        if reset_path.is_file():
+            reset_match = match_template(reset_path, reset_threshold, control_scales, reset_timeout, reset_interval)
+            if reset_match is not None:
+                reset_x, reset_y = match_center(reset_match)
+                reset_x, reset_y = tap_absolute(ctx, reset_x, reset_y)
+                log(f"plant_seeds: click reset at ({reset_x},{reset_y})")
+        if reset_wait > 0:
+            time.sleep(reset_wait)
+
+    log(with_action_remark(f"plant_seeds: no available seed in order={seed_names}; leave dialog close to next action", action))
+
+
 def execute_action(ctx: RunContext, action: Dict[str, Any]) -> None:
     check_stop(ctx)
     action_type = action.get("type")
@@ -5557,6 +5792,8 @@ def execute_action(ctx: RunContext, action: Dict[str, Any]) -> None:
         execute_if_text(ctx, action)
     elif action_type == "if_image":
         execute_if_image(ctx, action)
+    elif action_type == "plant_seeds":
+        execute_plant_seeds(ctx, action)
     elif action_type == "while_image":
         execute_while_image(ctx, action)
     elif action_type == "if_red_light":
@@ -5593,9 +5830,15 @@ def execute_action(ctx: RunContext, action: Dict[str, Any]) -> None:
         loop_label = "infinite" if loop_count < 0 else str(loop_count)
         log(with_action_remark(f"Loop start count={loop_label}", action))
         i = 0
-        while loop_count < 0 or i < loop_count:
-            execute_actions(ctx, action.get("actions", []))
-            i += 1
+        try:
+            while loop_count < 0 or i < loop_count:
+                execute_actions(ctx, action.get("actions", []))
+                i += 1
+        except BreakLoopSignal:
+            log(with_action_remark(f"Loop stopped early after {i + 1} iteration(s)", action))
+    elif action_type in {"break_loop", "stop_loop"}:
+        log(with_action_remark(f"{action_type}: break current loop", action))
+        raise BreakLoopSignal()
     elif action_type == "background_check":
         execute_background_check(ctx, action)
     elif action_type == "grab_loop":

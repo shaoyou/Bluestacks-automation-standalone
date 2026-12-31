@@ -2,7 +2,59 @@ import type { AppSettings, LicenseStatus, UpdatePolicyState, UpdateState } from 
 
 export type Page = "scripts" | "runner" | "devices" | "queue" | "draw" | "chest" | "recorder" | "calibration" | "diagnostics" | "settings";
 export type PickedCoordinate = { x: number; y: number; device: string; capturedAt: string };
-export type ScriptVariable = { name: string; value: string; note: string };
+export type ScriptVariable = { name: string; value: string; note: string; options?: string[]; multiple?: boolean; icon_dir?: string; };
+
+export function splitOrderedValues(value: string): string[] {
+  const text = String(value ?? "").trim();
+  let parts: string[] = [];
+  if (text.startsWith("[")) {
+    try {
+      const parsed = JSON.parse(text) as unknown;
+      if (Array.isArray(parsed)) parts = parsed.map((item) => String(item));
+    } catch {
+      parts = [];
+    }
+  }
+  if (parts.length === 0) parts = text.split(/[\n,，、;；|]+/);
+  const seen = new Set<string>();
+  const result: string[] = [];
+  for (const part of parts) {
+    const item = part.trim();
+    if (!item || seen.has(item)) continue;
+    seen.add(item);
+    result.push(item);
+  }
+  return result;
+}
+
+export function joinOrderedValues(values: string[]): string {
+  return values.join(",");
+}
+
+export function parsePlanVariables(raw: unknown): ScriptVariable[] {
+  if (Array.isArray(raw)) {
+    return raw.map((item) => {
+      const record = item && typeof item === "object" ? item as Record<string, unknown> : {};
+      const variable: ScriptVariable = {
+        name: String(record.name ?? ""),
+        value: String(record.value ?? ""),
+        note: String(record.note ?? ""),
+      };
+      if (Array.isArray(record.options)) {
+        const options = record.options.map((option) => String(option)).filter((option) => option.trim());
+        if (options.length > 0) variable.options = options;
+      }
+      if (record.multiple === true) variable.multiple = true;
+      const iconDir = record.icon_dir ?? record.iconDir;
+      if (typeof iconDir === "string" && iconDir.trim()) variable.icon_dir = iconDir.trim();
+      return variable;
+    });
+  }
+  if (raw && typeof raw === "object") {
+    return Object.entries(raw as Record<string, unknown>).map(([name, value]) => ({ name, value: String(value), note: "" }));
+  }
+  return [];
+}
 export type RunnerSelection = { plan: string; device: string; profitPerCycle: string; showRealtimeLogs: boolean };
 
 export type SharedProps = {
