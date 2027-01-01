@@ -2715,6 +2715,8 @@ def find_image_match(
     ]
     if bool_value(action.get("prefer_leftmost")):
         qualified = sorted(qualified, key=lambda item: (item["x"], item["y"]))
+    elif bool_value(action.get("prefer_rightmost")):
+        qualified = sorted(qualified, key=lambda item: (-item["x"], item["y"]))
     if 0 <= index < len(qualified):
         return qualified[index], best_match
     return None, best_match
@@ -5638,6 +5640,8 @@ FARM_ORDER_RED_SEEN_KEY = "farm_order_red_seen"
 FARM_ORDER_STARTUP_DONE_KEY = "farm_order_startup_done"
 FARM_TRUCK_LAST_CHECK_KEY = "farm_truck_last_check_at"
 FARM_TRUCK_STARTUP_DONE_KEY = "farm_truck_startup_done"
+FARM_STEAL_STARTUP_DONE_KEY = "farm_steal_startup_done"
+FARM_STEAL_LAST_CHECK_KEY = "farm_steal_last_check_at"
 TRUCK_TITLE_MATCH_REF_WIDTH = 428.0
 TRUCK_TITLE_MATCH_REF_HEIGHT = 122.0
 TRUCK_CARD_REF_WIDTH = 132.0
@@ -5664,6 +5668,7 @@ def match_template_on_screenshot(
     threshold: float = 0.85,
     min_color_similarity: Optional[float] = None,
     prefer_leftmost: bool = False,
+    prefer_rightmost: bool = False,
     downsample: float = 1.0,
 ) -> Optional[Dict[str, Any]]:
     """Match a template against one already-captured screenshot (no device click).
@@ -5719,6 +5724,7 @@ def match_template_on_screenshot(
         "disable_contextual_cancel_template": True,
         "disable_resolution_template_variants": True,
         "prefer_leftmost": prefer_leftmost,
+        "prefer_rightmost": prefer_rightmost,
     }
     if min_color_similarity is not None:
         match_action["min_color_similarity"] = min_color_similarity
@@ -6458,6 +6464,310 @@ def execute_farm_order(ctx: RunContext, action: Dict[str, Any]) -> None:
         log("farm_order: close button not found after order/truck flow")
 
 
+def parse_steal_trigger_modes(raw_value: Any) -> Tuple[bool, List[int]]:
+    if isinstance(raw_value, list):
+        tokens = [str(item) for item in raw_value]
+    else:
+        tokens = re.split(r"[,，、;；|\n]+", str(raw_value or ""))
+    startup = False
+    intervals: List[int] = []
+    for token in tokens:
+        text = token.strip().lower()
+        if not text:
+            continue
+        if ("启动" in text or text in {"startup", "start", "on_start"}):
+            startup = True
+            continue
+        match = re.search(r"(\d+)\s*(?:分钟|分|min|m)", text)
+        if match:
+            minutes = int(match.group(1))
+            if minutes > 0:
+                intervals.append(minutes)
+    return startup, sorted(set(intervals))
+
+
+def find_right_green_magnifier_center(screenshot: Image.Image) -> Optional[Tuple[int, int]]:
+    rgb = np.asarray(screenshot.convert("RGB"), dtype=np.int16)
+    r = rgb[..., 0]
+    g = rgb[..., 1]
+    b = rgb[..., 2]
+    mask = (g > 150) & (r < 120) & (b < 120) & ((g - r) > 60)
+    width, height = screenshot.size
+    candidates: List[Tuple[int, int, int, int, int]] = []
+    for x0, y0, x1, y1, count in mask_connected_bboxes(mask):
+        w = x1 - x0
+        h = y1 - y0
+        if count < 800:
+            continue
+        if w < width * 0.04 or w > width * 0.18:
+            continue
+        if h < height * 0.03 or h > height * 0.14:
+            continue
+        if w / float(max(h, 1)) < 0.55 or w / float(max(h, 1)) > 1.3:
+            continue
+        if count < 0.22 * w * h:
+            continue
+        candidates.append((x0, y0, x1, y1, count))
+    if not candidates:
+        return None
+    candidates.sort(key=lambda item: item[0])
+    x0, y0, x1, y1, _count = candidates[-1]
+    return (x0 + x1) // 2, (y0 + y1) // 2
+
+
+def execute_farm_steal(ctx: RunContext, action: Dict[str, Any]) -> None:
+    startup, intervals = parse_steal_trigger_modes(action.get("triggers"))
+    if ctx.dry_run:
+        log(with_action_remark(f"[DRY-RUN] farm_steal startup={startup} intervals={intervals}", action))
+        return
+    if not startup and not intervals:
+        return
+    now = time.time()
+    reasons: List[str] = []
+    if startup and not bool(ctx.runtime_values.get(FARM_STEAL_STARTUP_DONE_KEY)):
+        reasons.append("启动执行")
+        ctx.runtime_values[FARM_STEAL_STARTUP_DONE_KEY] = True
+    if intervals:
+        interval_sec = min(intervals) * 60.0
+        last_check = ctx.runtime_values.get(FARM_STEAL_LAST_CHECK_KEY)
+        if last_check is None:
+            ctx.runtime_values[FARM_STEAL_LAST_CHECK_KEY] = now
+        elif now - float(last_check) >= interval_sec:
+            reasons.append(f"每{int(round(interval_sec / 60.0))}分钟")
+    if not reasons:
+        return
+    ctx.runtime_values[FARM_STEAL_LAST_CHECK_KEY] = now
+    log(with_action_remark(f"farm_steal: trigger={','.join(reasons)}", action))
+    process_farm_steal(ctx, action)
+
+
+def process_farm_steal(ctx: RunContext, action: Dict[str, Any]) -> None:
+    scales = farm_order_scales(action)
+    threshold = float(action.get("steal_threshold", 0.85))
+    ui_downsample = float(action.get("ui_match_downsample", 0.35))
+    badge_threshold = float(action.get("steal_badge_threshold", 0.86))
+    badge_color_threshold = float(action.get("steal_badge_color_threshold", 0.78))
+    visit_threshold = float(action.get("steal_visit_threshold", 0.85))
+    teleport_timeout = max(1.0, float(action.get("steal_teleport_timeout_sec", 8.0)))
+    dialog_wait = max(0.0, float(action.get("steal_dialog_wait_sec", 1.0)))
+    tab_wait = max(0.0, float(action.get("steal_tab_wait_sec", 0.8)))
+    reward_wait = max(0.0, float(action.get("steal_reward_wait_sec", 1.0)))
+    reward_close_wait = max(0.0, float(action.get("reward_close_wait_sec", 0.6)))
+    action_wait = max(0.0, float(action.get("steal_action_wait_sec", 0.8)))
+    scroll_wait = max(0.0, float(action.get("steal_scroll_wait_sec", 0.7)))
+    return_wait = max(0.0, float(action.get("steal_return_wait_sec", 2.5)))
+    max_visits = max(1, int(action.get("steal_max_visits", 10)))
+    max_scrolls = max(0, int(action.get("steal_max_scrolls", 2)))
+    steal_dir = resolve_action_file_path(ctx, str(action.get("steal_template_dir") or "../image_templates/farm/steal"))
+
+    def find_template(
+        image: Image.Image,
+        name: str,
+        *,
+        match_threshold: Optional[float] = None,
+        box: Optional[Tuple[float, float, float, float]] = None,
+        min_color: Optional[float] = None,
+    ) -> Optional[Dict[str, Any]]:
+        return match_template_on_screenshot(
+            ctx,
+            image,
+            steal_dir / name,
+            box=box,
+            scales=scales,
+            threshold=threshold if match_threshold is None else match_threshold,
+            min_color_similarity=min_color,
+            downsample=ui_downsample,
+        )
+
+    def click_match(match: Dict[str, Any], label: str) -> Tuple[int, int]:
+        center_x = float(match.get("x", 0.0)) + float(match.get("width", 0.0)) / 2.0
+        center_y = float(match.get("y", 0.0)) + float(match.get("height", 0.0)) / 2.0
+        x, y = tap_absolute(ctx, int(round(center_x)), int(round(center_y)))
+        log(f"{label} at ({x},{y})")
+        return x, y
+
+    def wait_for_friend_list() -> Tuple[Image.Image, Optional[Dict[str, Any]]]:
+        screenshot = capture_device_screenshot(ctx)
+        if dialog_wait > 0:
+            time.sleep(dialog_wait)
+            screenshot = capture_device_screenshot(ctx)
+        title_match = find_template(screenshot, "title.png", match_threshold=threshold)
+        if title_match is not None:
+            return screenshot, title_match
+        time.sleep(0.4)
+        screenshot = capture_device_screenshot(ctx)
+        return screenshot, find_template(screenshot, "title.png", match_threshold=threshold)
+
+    screenshot = capture_device_screenshot(ctx)
+    title_match = find_template(screenshot, "title.png", match_threshold=threshold)
+    if title_match is None:
+        magnifier_center = find_right_green_magnifier_center(screenshot)
+        if magnifier_center is None:
+            log("farm_steal: right magnifier not found on own farm; skip")
+            return
+        x, y = tap_absolute(ctx, magnifier_center[0], magnifier_center[1])
+        log(f"farm_steal: click right magnifier at ({x},{y})")
+        screenshot, title_match = wait_for_friend_list()
+        if title_match is None:
+            log("farm_steal: farm management dialog did not open; skip")
+            return
+
+    visit_tab = find_template(screenshot, "visit_tab.png", match_threshold=threshold)
+    if visit_tab is not None:
+        click_match(visit_tab, "farm_steal: click 拜访好友 tab")
+        if tab_wait > 0:
+            time.sleep(tab_wait)
+
+    visits = 0
+    scrolls = 0
+    tooltip_dismiss_count = 0
+    while visits < max_visits:
+        check_stop(ctx)
+        screenshot = capture_device_screenshot(ctx)
+        if tooltip_dismiss_count < 2:
+            tooltip = find_template(screenshot, "tooltip.png", match_threshold=0.85)
+            if tooltip is not None:
+                info_icon = find_template(screenshot, "info_icon.png", match_threshold=0.8)
+                if info_icon is not None:
+                    click_match(info_icon, "farm_steal: dismiss info tooltip")
+                    tooltip_dismiss_count += 1
+                    time.sleep(0.4)
+                    continue
+        badge = find_template(
+            screenshot,
+            "steal_badge.png",
+            match_threshold=badge_threshold,
+            min_color=badge_color_threshold,
+        )
+        if badge is not None:
+            badge_scale = max(0.2, float(badge.get("width", 114.0)) / 114.0)
+            badge_center_y = float(badge.get("y", 0.0)) + float(badge.get("height", 0.0)) / 2.0
+            width, _height = screenshot.size
+            visit_center_y = badge_center_y - 48.0 * badge_scale
+            visit_box = (
+                width * 0.45,
+                visit_center_y - 80.0 * badge_scale,
+                width,
+                visit_center_y + 80.0 * badge_scale,
+            )
+            visit_button = find_template(
+                screenshot,
+                "visit_button.png",
+                match_threshold=visit_threshold,
+                box=visit_box,
+            )
+            if visit_button is None:
+                log("farm_steal: 可偷取 badge found but visit button missing; treat as no more")
+                badge = None
+            else:
+                click_match(visit_button, "farm_steal: click 拜访 for stealable friend")
+                visits += 1
+                scrolls = 0
+                if dialog_wait > 0:
+                    time.sleep(dialog_wait)
+                deadline = time.time() + teleport_timeout
+                friend_screenshot: Optional[Image.Image] = None
+                while time.time() < deadline:
+                    check_stop(ctx)
+                    candidate = capture_device_screenshot(ctx)
+                    marker = find_template(candidate, "return_city.png", match_threshold=0.86)
+                    if marker is None:
+                        marker = find_template(candidate, "steal_action.png", match_threshold=0.86)
+                    if marker is not None:
+                        friend_screenshot = candidate
+                        break
+                    time.sleep(0.4)
+                if friend_screenshot is None:
+                    log("farm_steal: friend farm did not load; stop")
+                    return
+                steal_action = find_template(friend_screenshot, "steal_action.png", match_threshold=0.85)
+                if steal_action is not None:
+                    click_match(steal_action, "farm_steal: click 一键偷取")
+                    if reward_wait > 0:
+                        time.sleep(reward_wait)
+                    reward_screenshot = capture_device_screenshot(ctx)
+                    reward_match = find_template(reward_screenshot, "reward_title.png", match_threshold=0.85)
+                    if reward_match is not None:
+                        click_reward_blank(ctx, action, reward_screenshot, "farm_steal")
+                        if reward_close_wait > 0:
+                            time.sleep(reward_close_wait)
+                    else:
+                        log("farm_steal: steal reward popup not detected")
+                else:
+                    log("farm_steal: 一键偷取 icon not found; continue")
+
+                friend_screenshot = capture_device_screenshot(ctx)
+                fertilize = find_template(friend_screenshot, "fertilize_action.png", match_threshold=0.85)
+                if fertilize is not None:
+                    click_match(fertilize, "farm_steal: click 一键施肥")
+                    if action_wait > 0:
+                        time.sleep(action_wait)
+                    fert_screenshot = capture_device_screenshot(ctx)
+                    fert_reward = find_template(fert_screenshot, "reward_title.png", match_threshold=0.85)
+                    if fert_reward is not None:
+                        click_reward_blank(ctx, action, fert_screenshot, "farm_steal")
+                        if reward_close_wait > 0:
+                            time.sleep(reward_close_wait)
+                else:
+                    log("farm_steal: 一键施肥 icon not found; continue")
+
+                friend_screenshot = capture_device_screenshot(ctx)
+                friend_magnifier = find_template(friend_screenshot, "friend_magnifier.png", match_threshold=0.88)
+                if friend_magnifier is not None:
+                    click_match(friend_magnifier, "farm_steal: click friend farm magnifier")
+                    screenshot, title_match = wait_for_friend_list()
+                    if title_match is None:
+                        log("farm_steal: friend list did not open from friend farm; stop")
+                        return
+                    continue
+                return_city = find_template(friend_screenshot, "return_city.png", match_threshold=0.85)
+                if return_city is not None:
+                    click_match(return_city, "farm_steal: click 回城")
+                    if return_wait > 0:
+                        time.sleep(return_wait)
+                    return
+                log("farm_steal: friend farm magnifier/return button missing; stop")
+                return
+        if badge is not None:
+            continue
+
+        if scrolls < max_scrolls:
+            width, height = screenshot.size
+            adb_shell(ctx, [
+                "input", "swipe",
+                str(int(round(width * 0.5))), str(int(round(height * 0.66))),
+                str(int(round(width * 0.5))), str(int(round(height * 0.38))),
+                "400",
+            ])
+            log("farm_steal: scroll friend list")
+            if scroll_wait > 0:
+                time.sleep(scroll_wait)
+            scrolls += 1
+            continue
+
+        return_home = find_template(screenshot, "return_home.png", match_threshold=0.85)
+        if return_home is not None:
+            click_match(return_home, "farm_steal: click 返回家园")
+            if return_wait > 0:
+                time.sleep(return_wait)
+            log(with_action_remark("farm_steal: finished and returned to own farm", action))
+            return
+        return_city = find_template(screenshot, "return_city.png", match_threshold=0.85)
+        if return_city is not None:
+            click_match(return_city, "farm_steal: click 回城")
+            if return_wait > 0:
+                time.sleep(return_wait)
+            log(with_action_remark("farm_steal: finished and returned to own farm", action))
+            return
+        log(with_action_remark("farm_steal: no stealable friends; close dialog", action))
+        click_reward_blank(ctx, action, screenshot, "farm_steal")
+        if return_wait > 0:
+            time.sleep(min(return_wait, 1.0))
+        return
+
+    log(with_action_remark(f"farm_steal: reached max_visits={max_visits}", action))
+
+
 def execute_plant_seeds(ctx: RunContext, action: Dict[str, Any]) -> None:
     """Try seed templates in the variable-provided order, planting the first available one.
 
@@ -6648,6 +6958,8 @@ def execute_action(ctx: RunContext, action: Dict[str, Any]) -> None:
         execute_plant_seeds(ctx, action)
     elif action_type == "farm_order":
         execute_farm_order(ctx, action)
+    elif action_type == "farm_steal":
+        execute_farm_steal(ctx, action)
     elif action_type == "while_image":
         execute_while_image(ctx, action)
     elif action_type == "if_red_light":

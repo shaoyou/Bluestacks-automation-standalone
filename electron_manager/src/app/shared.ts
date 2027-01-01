@@ -2,7 +2,7 @@ import type { AppSettings, LicenseStatus, UpdatePolicyState, UpdateState } from 
 
 export type Page = "scripts" | "runner" | "devices" | "queue" | "draw" | "chest" | "recorder" | "calibration" | "diagnostics" | "settings";
 export type PickedCoordinate = { x: number; y: number; device: string; capturedAt: string };
-export type ScriptVariable = { name: string; value: string; note: string; options?: string[]; multiple?: boolean; icon_dir?: string; };
+export type ScriptVariable = { name: string; alias?: string; value: string; note: string; options?: string[]; multiple?: boolean; icon_dir?: string; };
 
 export function splitOrderedValues(value: string): string[] {
   const text = String(value ?? "").trim();
@@ -45,6 +45,8 @@ export function parsePlanVariables(raw: unknown): ScriptVariable[] {
         if (options.length > 0) variable.options = options;
       }
       if (record.multiple === true) variable.multiple = true;
+      const alias = record.alias ?? record.alias_name ?? record.label;
+      if (typeof alias === "string" && alias.trim()) variable.alias = alias.trim();
       const iconDir = record.icon_dir ?? record.iconDir;
       if (typeof iconDir === "string" && iconDir.trim()) variable.icon_dir = iconDir.trim();
       return variable;

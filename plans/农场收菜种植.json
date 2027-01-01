@@ -50,12 +50,14 @@
       ],
       "multiple": true,
       "note": "用户选定种子优先级：按选择顺序（从上到下），可多选；实际种植优先级为 货车缺货 > 订单缺货 > 本变量选定 > 默认全部作物（按解锁等级顺序）；没有可用种子时自动关闭种子背包继续执行",
-      "icon_dir": "farm/seeds"
+      "icon_dir": "farm/seeds",
+      "alias": "种子优先级"
     },
     {
       "name": "SEED_COUNT",
       "value": "8",
-      "note": "每次种植选择的种子数量（点击 + 按钮次数），默认 8；库存/农田不足时游戏内会自动封顶"
+      "note": "每次种植选择的种子数量（点击 + 按钮次数），默认 8；库存/农田不足时游戏内会自动封顶",
+      "alias": "种植数量"
     },
     {
       "name": "ORDER_TRIGGERS",
@@ -67,7 +69,8 @@
         "每5分钟"
       ],
       "multiple": true,
-      "note": "订单检查触发方式，可多选：启动时执行=脚本启动后执行一次（默认勾选，取消则不启动执行）；种植完成后=成功种植后执行一次；红色感叹号=农夫旁出现红叹号时执行一次；每5分钟=距上次检查满5分钟执行一次；全部取消则不检查订单"
+      "note": "订单检查触发方式，可多选：启动时执行=脚本启动后执行一次（默认勾选，取消则不启动执行）；种植完成后=成功种植后执行一次；红色感叹号=农夫旁出现红叹号时执行一次；每5分钟=距上次检查满5分钟执行一次；全部取消则不检查订单",
+      "alias": "订单检查时机"
     },
     {
       "name": "TRUCK_TRIGGERS",
@@ -79,7 +82,22 @@
         "每5分钟"
       ],
       "multiple": true,
-      "note": "货车检查触发方式，与订单相同，可多选：启动时执行=脚本启动后执行一次（默认勾选，取消则不启动执行）；种植完成后=成功种植后执行一次；红色感叹号=农夫旁出现红叹号时执行一次；每5分钟=距上次检查满5分钟执行一次；全部取消则不执行货车"
+      "note": "货车检查触发方式，与订单相同，可多选：启动时执行=脚本启动后执行一次（默认勾选，取消则不启动执行）；种植完成后=成功种植后执行一次；红色感叹号=农夫旁出现红叹号时执行一次；每5分钟=距上次检查满5分钟执行一次；全部取消则不执行货车",
+      "alias": "货车检查时机"
+    },
+    {
+      "name": "STEAL_TRIGGERS",
+      "alias": "偷菜执行时机",
+      "value": "",
+      "options": [
+        "启动执行",
+        "5分钟",
+        "15分钟",
+        "30分钟",
+        "60分钟"
+      ],
+      "multiple": true,
+      "note": "偷菜触发时机（可多选）：启动执行=脚本启动后执行一次；5/15/30/60分钟=按所选最短间隔周期执行；全部不选=不开启偷菜"
     }
   ],
   "actions": [
@@ -149,6 +167,49 @@
           "truck_card_icon_threshold": 0.86,
           "reward_blank_x_ratio": 0.09,
           "reward_blank_y_ratio": 0.105
+        },
+        {
+          "type": "farm_steal",
+          "triggers": "${STEAL_TRIGGERS}",
+          "steal_template_dir": "../image_templates/farm/steal",
+          "steal_threshold": 0.85,
+          "steal_badge_threshold": 0.86,
+          "steal_badge_color_threshold": 0.78,
+          "steal_visit_threshold": 0.85,
+          "steal_teleport_timeout_sec": 8.0,
+          "steal_dialog_wait_sec": 1.0,
+          "steal_tab_wait_sec": 0.8,
+          "steal_reward_wait_sec": 1.0,
+          "reward_close_wait_sec": 0.6,
+          "steal_action_wait_sec": 0.8,
+          "steal_scroll_wait_sec": 0.7,
+          "steal_return_wait_sec": 2.5,
+          "steal_max_visits": 10,
+          "steal_max_scrolls": 2,
+          "reward_blank_x_ratio": 0.09,
+          "reward_blank_y_ratio": 0.105,
+          "ui_match_downsample": 0.35,
+          "scales": [
+            0.55,
+            0.6,
+            0.65,
+            0.7,
+            0.75,
+            0.8,
+            0.85,
+            0.9,
+            0.95,
+            1.0,
+            1.05,
+            1.1,
+            1.15,
+            1.2,
+            1.25,
+            1.3,
+            1.35,
+            1.4
+          ],
+          "remark": "偷菜流程：右侧放大镜→拜访好友→筛选可偷取→拜访好友农场→偷取/施肥→好友放大镜继续→没有可偷取则返回自己的农场"
         },
         {
           "type": "while_image",

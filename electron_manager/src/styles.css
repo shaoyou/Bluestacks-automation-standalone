@@ -106,7 +106,8 @@ h2 { font-size: 18px; }
 .variable-row { display: grid; grid-template-columns: 1fr; gap: 5px; position: relative; padding: 8px 28px 8px 0; border-bottom: 1px solid #29353a; }
 .variable-row input, .form-panel input, .form-panel select, select { min-width: 0; height: 31px; padding: 0 8px; border: 1px solid #35454b; border-radius: 4px; outline: none; color: #e6eeee; background: #111719; font-size: 12px; }
 .variable-row input:focus, .form-panel input:focus, .form-panel select:focus, select:focus { border-color: #69cda8; }
-.variable-row .icon-button { position: absolute; top: 28px; right: 0; }
+.variable-row .icon-button { position: absolute; top: 8px; right: 0; }
+.variable-note { display: block; color: #7f9599; font-size: 11px; line-height: 1.45; }
 .ordered-select { display: grid; gap: 6px; min-width: 0; }
 .ordered-select-trigger { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-height: 31px; padding: 0 8px; border: 1px solid #35454b; border-radius: 4px; outline: none; color: #e6eeee; background: #111719; font-size: 12px; text-align: left; cursor: pointer; }
 .ordered-select-trigger:hover, .ordered-select-trigger:focus-visible { border-color: #69cda8; }
@@ -148,13 +149,17 @@ h2 { font-size: 18px; }
 .runner-metrics .runner-profit { display: flex; align-items: center; gap: 7px; padding: 0 2px; color: #aebfc2; font-size: 12px; }
 .runner-profit input { width: 76px; height: 28px; }
 .runner-metrics .toggle { display: flex !important; min-height: 28px; gap: 7px; padding: 0 2px; }
-.runner-variables { overflow: visible; border: 1px solid #29353a; border-radius: 4px; background: #141b1e; }
-.runner-variables .panel-title { min-height: 38px; }
-.runner-variables .button { min-height: 28px; padding: 0 7px; }
-.runner-variable-list { display: grid; gap: 7px; padding: 10px; }
-.runner-variable-list > div { display: grid; grid-template-columns: minmax(110px, .55fr) minmax(220px, 1.6fr) minmax(140px, .8fr); gap: 8px; align-items: start; }
+.runner-variables { overflow: visible; border: 1px solid #26353a; border-radius: 8px; background: #121a1d; }
+.runner-variables .panel-title { min-height: 40px; padding: 0 12px; }
+.runner-variables .button { min-height: 28px; padding: 0 8px; }
+.runner-variable-list { display: grid; gap: 8px; padding: 10px; }
+.runner-variable-card { display: grid; grid-template-columns: minmax(160px, 230px) minmax(0, 1fr); gap: 12px; align-items: start; padding: 10px 12px; border: 1px solid #243438; border-radius: 8px; background: linear-gradient(180deg, #10191c 0%, #0f171a 100%); }
+.runner-variable-meta { display: grid; gap: 4px; min-width: 0; padding-top: 2px; }
+.runner-variable-meta strong { overflow: hidden; color: #e4f2ee; font-size: 13px; font-weight: 650; text-overflow: ellipsis; white-space: nowrap; }
+.runner-variable-key { width: fit-content; max-width: 100%; overflow: hidden; padding: 1px 5px; border-radius: 3px; color: #6f8b8f; background: #172326; font-family: "SF Mono", Menlo, monospace; font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
+.runner-variable-note { color: #81979a; font-size: 11px; line-height: 1.45; }
+.runner-variable-control { min-width: 0; }
 .runner-variable-list input, .runner-variable-list select { width: 100%; }
-.runner-variable-list strong { overflow: hidden; color: #c8d8d6; font-family: "SF Mono", Menlo, monospace; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
 .runner-window-shell { height: 100vh; min-height: 0; overflow-x: hidden; overflow-y: auto; background: #101417; }
 .renderer-error { display: grid; min-height: 100vh; place-content: center; gap: 14px; padding: 32px; color: #d9e5e4; background: #101417; text-align: center; }.renderer-error h1 { margin: 0; font-size: 22px; }.renderer-error p { max-width: 680px; margin: 0; color: #f0b6b2; font: 12px/1.5 "SF Mono", Menlo, monospace; overflow-wrap: anywhere; }.renderer-error .button { justify-self: center; }
 .runner-page-standalone { min-height: 100vh; padding: 24px; }
@@ -201,7 +206,7 @@ h2 { font-size: 18px; }
 .draw-calibration-empty { display: grid; place-items: center; height: 190px; border: 1px solid #334047; color: #718489; background: #0d1214; font-size: 12px; }
 .draw-verification-backdrop { z-index: 22; }.draw-verification-modal { width: min(1080px, 100%); height: min(850px, 100%); }.draw-verification-content { min-height: 0; overflow: auto; padding: 16px; }.draw-verification-content img { display: block; width: 100%; max-height: 620px; object-fit: contain; border: 1px solid #334047; background: #0d1214; }.draw-verification-content > div { margin-top: 10px; }
 .draw-calibration-loading { position: fixed; z-index: 40; inset: 0; display: flex; align-items: center; justify-content: center; gap: 10px; color: #d8eee7; background: rgb(4 8 9 / .78); font-size: 13px; }
-@media (max-width: 1120px) { .script-layout { grid-template-columns: 190px minmax(380px, 1fr); }.inspector { grid-column: 1 / -1; grid-template-columns: 1fr 1fr; }.runner-grid, .two-column, .calibration-grid, .runner-fields { grid-template-columns: 1fr; }.runner-variable-list > div { grid-template-columns: 1fr; } }
+@media (max-width: 1120px) { .script-layout { grid-template-columns: 190px minmax(380px, 1fr); }.inspector { grid-column: 1 / -1; grid-template-columns: 1fr 1fr; }.runner-grid, .two-column, .calibration-grid, .runner-fields { grid-template-columns: 1fr; }.runner-variable-card { grid-template-columns: 1fr; } }
 @media (max-width: 1120px) { .draw-console-layout, .draw-history-layout, .chest-console-layout, .chest-history-layout { grid-template-columns: 1fr; }.draw-session-list, .chest-day-list { min-height: 180px; }.draw-list-scroll { max-height: 220px; }.draw-pairs { grid-template-columns: 160px minmax(0, 1fr); } }
 
 .template-list { max-height: 176px; overflow: auto; }
@@ -338,3 +343,4 @@ h2 { font-size: 18px; }
 .prompt-dialog-body { padding: 16px 15px; }
 .prompt-dialog-body input { width: 100%; height: 34px; padding: 0 10px; border: 1px solid #35454b; border-radius: 4px; outline: none; color: #e6eeee; background: #111719; font-size: 13px; }
 .prompt-dialog-body input:focus { border-color: #69cda8; }
+
