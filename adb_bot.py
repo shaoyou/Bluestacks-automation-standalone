@@ -5600,6 +5600,22 @@ def execute_bag_appraise(ctx: RunContext, action: Dict[str, Any]) -> None:
     ))
 
 
+def parse_toggle_enabled(raw_value: Any, default: bool = False) -> bool:
+    """Parse a boolean-like script setting, including Chinese 打开/关闭 values."""
+    if isinstance(raw_value, bool):
+        return raw_value
+    if isinstance(raw_value, (int, float)):
+        return raw_value != 0
+    text = str(raw_value or "").strip().lower()
+    if not text:
+        return default
+    if text in {"1", "true", "yes", "y", "on", "open", "enabled", "enable", "打开", "开启", "启用", "是"}:
+        return True
+    if text in {"0", "false", "no", "n", "off", "close", "closed", "disabled", "disable", "关闭", "关", "禁用", "否"}:
+        return False
+    return default
+
+
 def parse_ordered_seed_names(raw_value: Any) -> List[str]:
     """Parse an ordered seed list from string or list, keeping input order."""
     if isinstance(raw_value, list):
@@ -6942,16 +6958,23 @@ def execute_plant_seeds(ctx: RunContext, action: Dict[str, Any]) -> None:
         for name in ctx.runtime_values.get(FARM_MISSING_SEEDS_KEY, [])
         if str(name).strip()
     ]
-    default_seed_names = parse_ordered_seed_names(action.get("default_seeds"))
-    if not default_seed_names:
+    allow_default_seeds = parse_toggle_enabled(action.get("allow_default_seeds"), default=False)
+    default_seed_names = parse_ordered_seed_names(action.get("default_seeds")) if allow_default_seeds else []
+    if allow_default_seeds and not default_seed_names:
         default_seed_names = list(DEFAULT_SEED_ORDER)
-    # Priority: truck shortage > order shortage > user-selected SEED_ORDER > default seed order.
+    # Priority: truck shortage > order shortage > user-selected SEED_ORDER >
+    # default seed list (only when allow_default_seeds is enabled).
     merged_seed_names: List[str] = []
     for name in truck_missing_names + order_missing_names + user_seed_names + default_seed_names:
         name = name.strip()
         if name and name not in merged_seed_names:
             merged_seed_names.append(name)
     seed_names = merged_seed_names
+    priority_text = "truck>order>selected>default" if allow_default_seeds else "truck>order>selected"
+    log(with_action_remark(
+        f"plant_seeds: allow_default_seeds={allow_default_seeds}; priority={priority_text}",
+        action,
+    ))
     if ctx.dry_run:
         log(with_action_remark(
             f"[DRY-RUN] plant_seeds order={seed_names} templates={action.get('template_dir') or '../image_templates/farm/seeds_click'}",
