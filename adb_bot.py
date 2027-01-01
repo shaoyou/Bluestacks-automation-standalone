@@ -6586,6 +6586,55 @@ def process_farm_steal(ctx: RunContext, action: Dict[str, Any]) -> None:
         log(f"{label} at ({x},{y})")
         return x, y
 
+    return_timeout = max(6.0, float(action.get("steal_return_timeout_sec", 15.0)))
+    home_map_threshold = float(action.get("steal_home_map_threshold", 0.88))
+    return_city_threshold = float(action.get("steal_return_city_threshold", 0.85))
+
+    def is_own_farm(image: Image.Image) -> bool:
+        return find_template(image, "home_map.png", match_threshold=home_map_threshold) is not None
+
+    def find_return_city(image: Image.Image) -> Optional[Dict[str, Any]]:
+        return find_template(image, "return_city.png", match_threshold=return_city_threshold)
+
+    def ensure_own_farm(reason: str) -> bool:
+        """Make sure we truly are back on our own farm using the bottom-right icon.
+
+        Own farm shows 地图 (home_map.png); a friend farm shows 回城 (return_city.png).
+        Handles reward popups, the friend-list 返回家园 button and slow loading screens.
+        """
+        deadline = time.time() + return_timeout
+        while time.time() < deadline:
+            check_stop(ctx)
+            shot = capture_device_screenshot(ctx)
+            if is_own_farm(shot):
+                log(f"farm_steal: {reason}: 已确认回到自己农场（右下角=地图）")
+                return True
+            reward = find_template(shot, "reward_title.png", match_threshold=0.85)
+            if reward is not None:
+                click_reward_blank(ctx, action, shot, "farm_steal")
+                if reward_close_wait > 0:
+                    time.sleep(reward_close_wait)
+                continue
+            return_home = find_template(shot, "return_home.png", match_threshold=0.85)
+            if return_home is not None:
+                click_match(return_home, f"farm_steal: {reason}: click 返回家园")
+                time.sleep(min(max(return_wait, 0.8), 1.5))
+                continue
+            title_dialog = find_template(shot, "title.png", match_threshold=threshold)
+            if title_dialog is not None:
+                # Friend list opened from our own farm: close it so 地图 is visible again.
+                click_reward_blank(ctx, action, shot, "farm_steal")
+                time.sleep(0.6)
+                continue
+            city = find_return_city(shot)
+            if city is not None:
+                click_match(city, f"farm_steal: {reason}: click 回城")
+                time.sleep(min(max(return_wait, 0.8), 1.5))
+                continue
+            time.sleep(0.4)
+        log(f"farm_steal: {reason}: 警告，仍未识别到右下角地图图标，可能未回到自己农场")
+        return False
+
     def wait_for_friend_list() -> Tuple[Image.Image, Optional[Dict[str, Any]]]:
         screenshot = capture_device_screenshot(ctx)
         if dialog_wait > 0:
@@ -6600,6 +6649,14 @@ def process_farm_steal(ctx: RunContext, action: Dict[str, Any]) -> None:
 
     screenshot = capture_device_screenshot(ctx)
     title_match = find_template(screenshot, "title.png", match_threshold=threshold)
+    if title_match is None and not is_own_farm(screenshot):
+        start_city = find_return_city(screenshot)
+        if start_city is not None:
+            click_match(start_city, "farm_steal: detected friend farm at start, click 回城")
+            time.sleep(min(max(return_wait, 0.8), 1.5))
+            if not ensure_own_farm("启动前回到自己农场"):
+                return
+            screenshot = capture_device_screenshot(ctx)
     if title_match is None:
         magnifier_center = find_right_green_magnifier_center(screenshot)
         if magnifier_center is None:
@@ -6613,7 +6670,8 @@ def process_farm_steal(ctx: RunContext, action: Dict[str, Any]) -> None:
             return
 
     visit_tab = find_template(screenshot, "visit_tab.png", match_threshold=threshold)
-    if visit_tab is not None:
+    friend_list_return_home = find_template(screenshot, "return_home.png", match_threshold=0.85)
+    if visit_tab is not None and friend_list_return_home is None:
         click_match(visit_tab, "farm_steal: click 拜访好友 tab")
         if tab_wait > 0:
             time.sleep(tab_wait)
@@ -6678,7 +6736,8 @@ def process_farm_steal(ctx: RunContext, action: Dict[str, Any]) -> None:
                         break
                     time.sleep(0.4)
                 if friend_screenshot is None:
-                    log("farm_steal: friend farm did not load; stop")
+                    log("farm_steal: friend farm did not load; ensure back to own farm")
+                    ensure_own_farm("好友农场传送超时")
                     return
                 steal_action = find_template(friend_screenshot, "steal_action.png", match_threshold=0.85)
                 if steal_action is not None:
@@ -6717,16 +6776,19 @@ def process_farm_steal(ctx: RunContext, action: Dict[str, Any]) -> None:
                     click_match(friend_magnifier, "farm_steal: click friend farm magnifier")
                     screenshot, title_match = wait_for_friend_list()
                     if title_match is None:
-                        log("farm_steal: friend list did not open from friend farm; stop")
+                        log("farm_steal: friend list did not open from friend farm; ensure back to own farm")
+                        ensure_own_farm("好友列表未打开")
                         return
                     continue
-                return_city = find_template(friend_screenshot, "return_city.png", match_threshold=0.85)
+                return_city = find_return_city(friend_screenshot)
                 if return_city is not None:
                     click_match(return_city, "farm_steal: click 回城")
                     if return_wait > 0:
-                        time.sleep(return_wait)
+                        time.sleep(min(return_wait, 1.5))
+                    ensure_own_farm("点击回城后")
                     return
-                log("farm_steal: friend farm magnifier/return button missing; stop")
+                log("farm_steal: friend farm magnifier/return button missing; ensure back to own farm")
+                ensure_own_farm("好友农场返回按钮缺失")
                 return
         if badge is not None:
             continue
@@ -6749,23 +6811,27 @@ def process_farm_steal(ctx: RunContext, action: Dict[str, Any]) -> None:
         if return_home is not None:
             click_match(return_home, "farm_steal: click 返回家园")
             if return_wait > 0:
-                time.sleep(return_wait)
-            log(with_action_remark("farm_steal: finished and returned to own farm", action))
+                time.sleep(min(return_wait, 1.5))
+            if ensure_own_farm("点击返回家园后"):
+                log(with_action_remark("farm_steal: finished and returned to own farm", action))
             return
-        return_city = find_template(screenshot, "return_city.png", match_threshold=0.85)
+        return_city = find_return_city(screenshot)
         if return_city is not None:
             click_match(return_city, "farm_steal: click 回城")
             if return_wait > 0:
-                time.sleep(return_wait)
-            log(with_action_remark("farm_steal: finished and returned to own farm", action))
+                time.sleep(min(return_wait, 1.5))
+            if ensure_own_farm("点击回城后"):
+                log(with_action_remark("farm_steal: finished and returned to own farm", action))
             return
         log(with_action_remark("farm_steal: no stealable friends; close dialog", action))
         click_reward_blank(ctx, action, screenshot, "farm_steal")
         if return_wait > 0:
             time.sleep(min(return_wait, 1.0))
+        ensure_own_farm("关闭好友列表后")
         return
 
     log(with_action_remark(f"farm_steal: reached max_visits={max_visits}", action))
+    ensure_own_farm("达到最大拜访次数")
 
 
 def execute_plant_seeds(ctx: RunContext, action: Dict[str, Any]) -> None:
