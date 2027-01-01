@@ -102,6 +102,91 @@
   ],
   "actions": [
     {
+      "type": "if_image",
+      "template": "../image_templates/items/farm_icon_04.png",
+      "region": {
+        "x": 0,
+        "y": 600,
+        "width": 1000,
+        "height": 1400
+      },
+      "scales": [
+        1.0,
+        1.1,
+        1.2,
+        1.3,
+        1.4,
+        1.5,
+        1.6,
+        1.7
+      ],
+      "threshold": 0.85,
+      "match_profile": "balanced",
+      "template_is_device_pixels": true,
+      "remark": "首次运行：先判断一次是否可以收菜",
+      "timeout_sec": 1.0,
+      "interval_sec": 0.25,
+      "max_attempts": 1,
+      "then_actions": [
+        {
+          "type": "while_image",
+          "template": "../image_templates/items/farm_icon_04.png",
+          "region": {
+            "x": 0,
+            "y": 600,
+            "width": 1000,
+            "height": 1400
+          },
+          "scales": [
+            1.0,
+            1.1,
+            1.2,
+            1.3,
+            1.4,
+            1.5,
+            1.6,
+            1.7
+          ],
+          "threshold": 0.85,
+          "match_profile": "balanced",
+          "template_is_device_pixels": true,
+          "remark": "首次运行：收菜（收完后先不种植）",
+          "max_iterations": 12,
+          "max_candidates": 6,
+          "actions": [
+            {
+              "type": "click_match",
+              "remark": "点击收菜手套气泡"
+            },
+            {
+              "type": "wait",
+              "seconds": 1.0
+            }
+          ]
+        },
+        {
+          "type": "wait",
+          "seconds": 0.8
+        },
+        {
+          "type": "click",
+          "x": 653,
+          "y": 1950,
+          "remark": "点击(653,1950),关闭收获弹窗"
+        },
+        {
+          "type": "log",
+          "message": "首次运行收菜完成，本轮先不种植，继续执行现有流程"
+        }
+      ],
+      "else_actions": [
+        {
+          "type": "log",
+          "message": "首次运行未检测到可收菜气泡，继续执行现有流程"
+        }
+      ]
+    },
+    {
       "type": "loop",
       "count": -1,
       "remark": "农场收菜种植+抢红包主循环：后台监控农田气泡→发现气泡时在抢红包轮边界暂停，执行一轮收菜/锄地/播种后继续抢红包",
