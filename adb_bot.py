@@ -5998,7 +5998,10 @@ def click_reward_blank(ctx: RunContext, action: Dict[str, Any], screenshot: Imag
 def process_farm_order(ctx: RunContext, action: Dict[str, Any]) -> None:
     scales = farm_order_scales(action)
     threshold = float(action.get("threshold", 0.85))
-    color_threshold = float(action.get("deliver_color_threshold", 0.78))
+    # The deliver button can be dimmed by a tooltip/overlay; match primarily by
+    # shape with a forgiving color floor, then pick the closer green/gray color.
+    deliver_threshold = float(action.get("deliver_threshold", min(threshold, 0.82)))
+    color_threshold = float(action.get("deliver_color_threshold", 0.6))
     deliver_wait = max(0.0, float(action.get("deliver_wait_sec", 0.8)))
     reward_close_wait = max(0.0, float(action.get("reward_close_wait_sec", 0.6)))
     max_deliveries = max(1, int(action.get("max_deliveries", 5)))
@@ -6019,7 +6022,7 @@ def process_farm_order(ctx: RunContext, action: Dict[str, Any]) -> None:
             screenshot,
             green_path,
             scales=scales,
-            threshold=threshold,
+            threshold=deliver_threshold,
             min_color_similarity=color_threshold,
             downsample=ui_downsample,
         )
@@ -6028,7 +6031,7 @@ def process_farm_order(ctx: RunContext, action: Dict[str, Any]) -> None:
             screenshot,
             gray_path,
             scales=scales,
-            threshold=threshold,
+            threshold=deliver_threshold,
             min_color_similarity=color_threshold,
             downsample=ui_downsample,
         )
