@@ -1698,6 +1698,21 @@ def bool_value(raw: Any, default: bool = False) -> bool:
     return default
 
 
+def runtime_flag_is_active(ctx: RunContext, flag_name: str) -> bool:
+    raw = ctx.runtime_values.get(flag_name)
+    if isinstance(raw, dict):
+        expires_at = raw.get("expires_at")
+        if expires_at is not None:
+            try:
+                if time.time() >= float(expires_at):
+                    ctx.runtime_values.pop(flag_name, None)
+                    return False
+            except (TypeError, ValueError):
+                pass
+        return bool(raw.get("value", True))
+    return bool(raw)
+
+
 def sanitize_file_component(value: str) -> str:
     cleaned = re.sub(r"[^A-Za-z0-9._-]+", "_", value).strip("._")
     return cleaned or "image"
@@ -6774,6 +6789,15 @@ def process_farm_steal(ctx: RunContext, action: Dict[str, Any]) -> None:
             magnifier = find_friend_magnifier(screenshot)
             if magnifier is not None:
                 return screenshot, magnifier
+            # A slow reward popup can cover the friend magnifier; dismiss it
+            # instead of returning home prematurely.
+            reward = find_template(screenshot, "reward_title.png", match_threshold=0.85)
+            if reward is not None:
+                click_reward_blank(ctx, action, screenshot, "farm_steal")
+                if reward_close_wait > 0:
+                    time.sleep(reward_close_wait)
+                screenshot = capture_device_screenshot(ctx)
+                continue
             if time.time() >= deadline:
                 return screenshot, None
             time.sleep(0.4)
@@ -7189,6 +7213,42 @@ def execute_action(ctx: RunContext, action: Dict[str, Any]) -> None:
         execute_grab_loop(ctx, action)
     elif action_type == "if_background_hit":
         execute_if_background_hit(ctx, action)
+    elif action_type == "if_flag":
+        flag_name = str(action.get("flag") or action.get("name") or "").strip()
+        if not flag_name:
+            raise BotError("if_flag requires a non-empty 'flag' field")
+        then_actions = action.get("then_actions", [])
+        else_actions = action.get("else_actions", [])
+        if not isinstance(then_actions, list) or not isinstance(else_actions, list):
+            raise BotError("if_flag 'then_actions' and 'else_actions' must be arrays")
+        if runtime_flag_is_active(ctx, flag_name):
+            log(with_action_remark(f"flag '{flag_name}' is ON -> then_actions", action))
+            execute_actions(ctx, then_actions)
+        else:
+            log(with_action_remark(f"flag '{flag_name}' is OFF -> else_actions", action))
+            execute_actions(ctx, else_actions)
+    elif action_type == "set_flag":
+        flag_name = str(action.get("flag") or action.get("name") or "").strip()
+        if not flag_name:
+            raise BotError("set_flag requires a non-empty 'flag' field")
+        raw_value = action.get("value", True)
+        value = raw_value if isinstance(raw_value, bool) else parse_toggle_enabled(raw_value, default=True)
+        ttl_sec = action.get("ttl_sec")
+        if ttl_sec is not None:
+            try:
+                ttl = float(ttl_sec)
+            except (TypeError, ValueError):
+                ttl = 0.0
+            if ttl > 0:
+                ctx.runtime_values[flag_name] = {"value": value, "expires_at": time.time() + ttl}
+            else:
+                ctx.runtime_values[flag_name] = value
+        else:
+            ctx.runtime_values[flag_name] = value
+        ttl_note = ""
+        if isinstance(ctx.runtime_values.get(flag_name), dict):
+            ttl_note = f" ttl={ttl:.0f}s"
+        log(with_action_remark(f"flag '{flag_name}' set to {value}{ttl_note}", action))
     elif action_type == "patrol":
         execute_patrol(ctx, action)
     elif action_type == "bag_appraise":

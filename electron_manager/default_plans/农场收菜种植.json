@@ -359,146 +359,49 @@
           "remark": "点击(653,1950),关闭弹窗"
         },
         {
-          "type": "while_image",
-          "template": "../image_templates/items/farm_icon_05.png",
-          "region": {
-            "x": 0,
-            "y": 600,
-            "width": 1000,
-            "height": 1400
-          },
-          "scales": [
-            1.0,
-            1.1,
-            1.2,
-            1.3,
-            1.4,
-            1.5,
-            1.6,
-            1.7
+          "type": "if_flag",
+          "flag": "farm_no_hoe",
+          "remark": "没有锄地镐时跳过锄地步骤",
+          "then_actions": [
+            {
+              "type": "log",
+              "message": "farm_no_hoe 标记生效：跳过锄地步骤，继续后续流程"
+            }
           ],
-          "threshold": 0.85,
-          "match_profile": "balanced",
-          "template_is_device_pixels": true,
-          "remark": "2) 锄地：点击 farm_icon_05 气泡，锄地弹窗点 + 和 使用",
-          "max_iterations": 3,
-          "max_candidates": 6,
-          "actions": [
+          "else_actions": [
             {
-              "type": "click_match",
-              "remark": "点击锄地镐头气泡打开锄地弹窗"
-            },
-            {
-              "type": "wait",
-              "seconds": 1.3
-            },
-            {
-              "type": "if_image",
-              "template": "../image_templates/farm/hoe_dialog_title.png",
+              "type": "while_image",
+              "template": "../image_templates/items/farm_icon_05.png",
               "region": {
                 "x": 0,
-                "y": 0,
-                "width": 1216,
-                "height": 2688
+                "y": 600,
+                "width": 1000,
+                "height": 1400
               },
               "scales": [
-                0.65,
-                0.7,
-                0.75,
-                0.8,
-                0.85,
-                0.9,
-                0.95,
-                1.0
+                1.0,
+                1.1,
+                1.2,
+                1.3,
+                1.4,
+                1.5,
+                1.6,
+                1.7
               ],
-              "threshold": 0.78,
+              "threshold": 0.85,
               "match_profile": "balanced",
               "template_is_device_pixels": true,
-              "remark": "确认锄地弹窗已打开",
-              "timeout_sec": 0.6,
-              "interval_sec": 0.25,
-              "max_attempts": 1,
-              "then_actions": [
+              "remark": "2) 锄地：点击 farm_icon_05 气泡，锄地弹窗点 + 和 使用",
+              "max_iterations": 3,
+              "max_candidates": 6,
+              "actions": [
                 {
-                  "type": "if_image",
-                  "template": "../image_templates/farm/plus_button.png",
-                  "region": {
-                    "x": 0,
-                    "y": 0,
-                    "width": 1216,
-                    "height": 2688
-                  },
-                  "scales": [
-                    0.65,
-                    0.7,
-                    0.75,
-                    0.8,
-                    0.85,
-                    0.9,
-                    0.95,
-                    1.0
-                  ],
-                  "threshold": 0.8,
-                  "match_profile": "balanced",
-                  "template_is_device_pixels": true,
-                  "remark": "识别锄地弹窗的 + 按钮",
-                  "timeout_sec": 0.5,
-                  "interval_sec": 0.25,
-                  "max_attempts": 1,
-                  "then_actions": [
-                    {
-                      "type": "loop",
-                      "count": 5,
-                      "remark": "点击 + 将锄地数量拉满",
-                      "actions": [
-                        {
-                          "type": "click_match",
-                          "remark": "点击锄地 + 按钮"
-                        },
-                        {
-                          "type": "wait",
-                          "seconds": 0.12
-                        }
-                      ]
-                    }
-                  ],
-                  "else_actions": [
-                    {
-                      "type": "log",
-                      "message": "未识别到锄地 + 按钮"
-                    }
-                  ]
-                },
-                {
-                  "type": "find_image_click",
-                  "template": "../image_templates/farm/use_text.png",
-                  "region": {
-                    "x": 0,
-                    "y": 0,
-                    "width": 1216,
-                    "height": 2688
-                  },
-                  "scales": [
-                    0.65,
-                    0.7,
-                    0.75,
-                    0.8,
-                    0.85,
-                    0.9,
-                    0.95,
-                    1.0
-                  ],
-                  "threshold": 0.8,
-                  "match_profile": "balanced",
-                  "template_is_device_pixels": true,
-                  "remark": "点击使用按钮锄地",
-                  "timeout_sec": 1.2,
-                  "interval_sec": 0.3,
-                  "max_attempts": 1
+                  "type": "click_match",
+                  "remark": "点击锄地镐头气泡打开锄地弹窗"
                 },
                 {
                   "type": "wait",
-                  "seconds": 1.5
+                  "seconds": 1.3
                 },
                 {
                   "type": "if_image",
@@ -522,30 +425,155 @@
                   "threshold": 0.78,
                   "match_profile": "balanced",
                   "template_is_device_pixels": true,
-                  "remark": "锄地弹窗未关闭时返回",
-                  "timeout_sec": 0.5,
+                  "remark": "确认锄地弹窗已打开",
+                  "timeout_sec": 0.6,
                   "interval_sec": 0.25,
                   "max_attempts": 1,
                   "then_actions": [
                     {
-                      "type": "click",
-                      "x": 608,
-                      "y": 2350,
-                      "remark": "点击空白区域关闭弹窗"
+                      "type": "if_image",
+                      "template": "../image_templates/farm/plus_button.png",
+                      "region": {
+                        "x": 0,
+                        "y": 0,
+                        "width": 1216,
+                        "height": 2688
+                      },
+                      "scales": [
+                        0.65,
+                        0.7,
+                        0.75,
+                        0.8,
+                        0.85,
+                        0.9,
+                        0.95,
+                        1.0
+                      ],
+                      "threshold": 0.8,
+                      "match_profile": "balanced",
+                      "template_is_device_pixels": true,
+                      "remark": "识别锄地弹窗的 + 按钮",
+                      "timeout_sec": 0.5,
+                      "interval_sec": 0.25,
+                      "max_attempts": 1,
+                      "then_actions": [
+                        {
+                          "type": "loop",
+                          "count": 5,
+                          "remark": "点击 + 将锄地数量拉满",
+                          "actions": [
+                            {
+                              "type": "click_match",
+                              "remark": "点击锄地 + 按钮"
+                            },
+                            {
+                              "type": "wait",
+                              "seconds": 0.12
+                            }
+                          ]
+                        }
+                      ],
+                      "else_actions": [
+                        {
+                          "type": "log",
+                          "message": "未识别到锄地 + 按钮"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "find_image_click",
+                      "template": "../image_templates/farm/use_text.png",
+                      "region": {
+                        "x": 0,
+                        "y": 0,
+                        "width": 1216,
+                        "height": 2688
+                      },
+                      "scales": [
+                        0.65,
+                        0.7,
+                        0.75,
+                        0.8,
+                        0.85,
+                        0.9,
+                        0.95,
+                        1.0
+                      ],
+                      "threshold": 0.8,
+                      "match_profile": "balanced",
+                      "template_is_device_pixels": true,
+                      "remark": "点击使用按钮锄地",
+                      "timeout_sec": 1.2,
+                      "interval_sec": 0.3,
+                      "max_attempts": 1
+                    },
+                    {
+                      "type": "wait",
+                      "seconds": 1.5
+                    },
+                    {
+                      "type": "if_image",
+                      "template": "../image_templates/farm/hoe_dialog_title.png",
+                      "region": {
+                        "x": 0,
+                        "y": 0,
+                        "width": 1216,
+                        "height": 2688
+                      },
+                      "scales": [
+                        0.65,
+                        0.7,
+                        0.75,
+                        0.8,
+                        0.85,
+                        0.9,
+                        0.95,
+                        1.0
+                      ],
+                      "threshold": 0.78,
+                      "match_profile": "balanced",
+                      "template_is_device_pixels": true,
+                      "remark": "锄地弹窗未关闭：没有锄地镐或使用失败，标记并跳过锄地",
+                      "timeout_sec": 0.5,
+                      "interval_sec": 0.25,
+                      "max_attempts": 1,
+                      "then_actions": [
+                        {
+                          "type": "click",
+                          "x": 608,
+                          "y": 2350,
+                          "remark": "点击空白区域关闭弹窗"
+                        },
+                        {
+                          "type": "log",
+                          "message": "没有锄地镐/使用锄地失败，已做标记 farm_no_hoe，跳过锄地步骤"
+                        },
+                        {
+                          "type": "set_flag",
+                          "flag": "farm_no_hoe",
+                          "value": true,
+                          "ttl_sec": 300,
+                          "remark": "标记没有锄地镐"
+                        },
+                        {
+                          "type": "break_loop",
+                          "remark": "退出锄地 while_image 循环"
+                        }
+                      ]
+                    }
+                  ],
+                  "else_actions": [
+                    {
+                      "type": "log",
+                      "message": "锄地弹窗未出现，跳过本次锄地"
                     }
                   ]
-                }
-              ],
-              "else_actions": [
+                },
                 {
-                  "type": "log",
-                  "message": "锄地弹窗未出现，跳过本次锄地"
+                  "type": "wait",
+                  "seconds": 0.8
                 }
               ]
-            },
-            {
-              "type": "wait",
-              "seconds": 0.8
             }
           ]
         },
