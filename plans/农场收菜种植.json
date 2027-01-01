@@ -134,7 +134,7 @@
           "truck_load_button_template": "../image_templates/farm/truck/load_button.png",
           "truck_tab_wait_sec": 2.0,
           "truck_tool_click_wait_sec": 2.0,
-          "truck_load_click_wait_sec": 0.8,
+          "truck_load_click_wait_sec": 2.0,
           "truck_popup_wait_sec": 0.4,
           "truck_max_iterations": 8,
           "truck_tab_threshold": 0.85,
@@ -142,8 +142,8 @@
           "truck_accelerate_threshold": 0.85,
           "truck_load_threshold": 0.85,
           "truck_card_icon_threshold": 0.86,
-          "reward_blank_x_ratio": 0.78,
-          "reward_blank_y_ratio": 0.625
+          "reward_blank_x_ratio": 0.09,
+          "reward_blank_y_ratio": 0.105
         },
         {
           "type": "while_image",

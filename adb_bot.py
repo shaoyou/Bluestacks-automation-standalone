@@ -5981,8 +5981,8 @@ def ensure_farm_dialog_open(ctx: RunContext, action: Dict[str, Any]) -> bool:
 
 def click_reward_blank(ctx: RunContext, action: Dict[str, Any], screenshot: Image.Image, label: str) -> None:
     width, height = screenshot.size
-    x_ratio = float(action.get("reward_blank_x_ratio", 0.78))
-    y_ratio = float(action.get("reward_blank_y_ratio", 0.625))
+    x_ratio = float(action.get("reward_blank_x_ratio", 0.09))
+    y_ratio = float(action.get("reward_blank_y_ratio", 0.105))
     blank_x = int(round(width * x_ratio))
     blank_y = int(round(height * y_ratio))
     bx, by = tap_absolute(ctx, blank_x, blank_y)
@@ -6253,7 +6253,7 @@ def process_farm_truck(ctx: RunContext, action: Dict[str, Any]) -> None:
     load_threshold = float(action.get("truck_load_threshold", 0.85))
     tab_wait = max(0.0, float(action.get("truck_tab_wait_sec", 2.0)))
     tool_wait = max(0.0, float(action.get("truck_tool_click_wait_sec", 2.0)))
-    load_wait = max(0.0, float(action.get("truck_load_click_wait_sec", 0.8)))
+    load_wait = max(0.0, float(action.get("truck_load_click_wait_sec", 2.0)))
     reward_close_wait = max(0.0, float(action.get("reward_close_wait_sec", 0.6)))
     popup_wait = max(0.0, float(action.get("truck_popup_wait_sec", 0.4)))
     max_iterations = max(1, int(action.get("truck_max_iterations", 8)))
