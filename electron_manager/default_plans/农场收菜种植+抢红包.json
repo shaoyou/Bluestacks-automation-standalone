@@ -175,6 +175,11 @@
           "remark": "点击(653,1950),关闭收获弹窗"
         },
         {
+          "type": "wait",
+          "seconds": 1.0,
+          "remark": "首次运行：收菜后等待界面稳定"
+        },
+        {
           "type": "log",
           "message": "首次运行收菜完成，本轮先不种植，继续执行现有流程"
         }
@@ -221,8 +226,8 @@
           "magnifier_threshold": 0.82,
           "red_exclamation_threshold": 0.85,
           "open_wait_sec": 0.8,
-          "deliver_wait_sec": 0.8,
-          "reward_close_wait_sec": 0.6,
+          "deliver_wait_sec": 2.0,
+          "reward_close_wait_sec": 1.0,
           "close_wait_sec": 0.5,
           "max_deliveries": 5,
           "magnifier_template": "../image_templates/farm/order/magnifier.png",

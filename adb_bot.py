@@ -5956,19 +5956,28 @@ def ensure_farm_dialog_open(ctx: RunContext, action: Dict[str, Any]) -> bool:
     open_wait = max(0.0, float(action.get("open_wait_sec", 0.8)))
     title_path = resolve_order_template_path(ctx, action, "dialog_title_template", "../image_templates/farm/order/dialog_title.png")
     magnifier_path = resolve_order_template_path(ctx, action, "magnifier_template", "../image_templates/farm/order/magnifier.png")
-    screenshot = capture_device_screenshot(ctx)
-    if match_template_on_screenshot(ctx, screenshot, title_path, scales=scales, threshold=threshold, downsample=ui_downsample) is not None:
-        return True
     magnifier_scales = action.get("magnifier_scales") or scales
-    magnifier = match_template_on_screenshot(
-        ctx,
-        screenshot,
-        magnifier_path,
-        scales=list(magnifier_scales),
-        threshold=float(action.get("magnifier_threshold", 0.82)),
-        prefer_leftmost=True,
-        downsample=ui_downsample,
-    )
+    magnifier: Optional[Dict[str, Any]] = None
+    # Right after a harvest/teleport transition the fork-farmer magnifier can be
+    # hidden briefly; retry instead of consuming the startup trigger immediately.
+    magnifier_deadline = time.time() + max(0.0, float(action.get("open_retry_sec", 2.5)))
+    while True:
+        check_stop(ctx)
+        screenshot = capture_device_screenshot(ctx)
+        if match_template_on_screenshot(ctx, screenshot, title_path, scales=scales, threshold=threshold, downsample=ui_downsample) is not None:
+            return True
+        magnifier = match_template_on_screenshot(
+            ctx,
+            screenshot,
+            magnifier_path,
+            scales=list(magnifier_scales),
+            threshold=float(action.get("magnifier_threshold", 0.82)),
+            prefer_leftmost=True,
+            downsample=ui_downsample,
+        )
+        if magnifier is not None or time.time() >= magnifier_deadline:
+            break
+        time.sleep(0.4)
     if magnifier is None:
         log("farm_order: magnifier above fork farmer not found; skip")
         return False
@@ -5978,11 +5987,17 @@ def ensure_farm_dialog_open(ctx: RunContext, action: Dict[str, Any]) -> bool:
     log(f"farm_order: click fork-farmer magnifier at ({x},{y})")
     if open_wait > 0:
         time.sleep(open_wait)
-    screenshot = capture_device_screenshot(ctx)
-    if match_template_on_screenshot(ctx, screenshot, title_path, scales=scales, threshold=threshold, downsample=ui_downsample) is None:
-        log("farm_order: order dialog did not open; skip")
-        return False
-    return True
+    title_deadline = time.time() + max(0.0, float(action.get("open_title_timeout_sec", 1.2)))
+    while True:
+        check_stop(ctx)
+        screenshot = capture_device_screenshot(ctx)
+        if match_template_on_screenshot(ctx, screenshot, title_path, scales=scales, threshold=threshold, downsample=ui_downsample) is not None:
+            return True
+        if time.time() >= title_deadline:
+            break
+        time.sleep(0.3)
+    log("farm_order: order dialog did not open; skip")
+    return False
 
 
 def click_reward_blank(ctx: RunContext, action: Dict[str, Any], screenshot: Image.Image, label: str) -> None:
@@ -6002,8 +6017,8 @@ def process_farm_order(ctx: RunContext, action: Dict[str, Any]) -> None:
     # shape with a forgiving color floor, then pick the closer green/gray color.
     deliver_threshold = float(action.get("deliver_threshold", min(threshold, 0.82)))
     color_threshold = float(action.get("deliver_color_threshold", 0.6))
-    deliver_wait = max(0.0, float(action.get("deliver_wait_sec", 0.8)))
-    reward_close_wait = max(0.0, float(action.get("reward_close_wait_sec", 0.6)))
+    deliver_wait = max(0.0, float(action.get("deliver_wait_sec", 2.0)))
+    reward_close_wait = max(0.0, float(action.get("reward_close_wait_sec", 1.0)))
     max_deliveries = max(1, int(action.get("max_deliveries", 5)))
 
     green_path = resolve_order_template_path(ctx, action, "deliver_green_template", "../image_templates/farm/order/deliver_green.png")
@@ -6286,7 +6301,15 @@ def process_farm_truck(ctx: RunContext, action: Dict[str, Any]) -> None:
 
     screenshot = capture_device_screenshot(ctx)
     truck_title = match_truck_title(screenshot)
-    if truck_title is None:
+    if truck_title is not None:
+        # The order dialog may reopen directly on the truck tab; still wait for
+        # the tab/card animation before judging the truck state.
+        log(f"farm_truck: already on truck tab, wait {tab_wait:.1f}s for animation")
+        if tab_wait > 0:
+            time.sleep(tab_wait)
+        screenshot = capture_device_screenshot(ctx)
+        truck_title = match_truck_title(screenshot)
+    else:
         tab_match = match_template_on_screenshot(ctx, screenshot, tab_path, scales=scales, threshold=tab_threshold, downsample=ui_downsample)
         if tab_match is None:
             log("farm_truck: 货车 tab not found; skip truck")
@@ -6299,9 +6322,19 @@ def process_farm_truck(ctx: RunContext, action: Dict[str, Any]) -> None:
             time.sleep(tab_wait)
         screenshot = capture_device_screenshot(ctx)
         truck_title = match_truck_title(screenshot)
-        if truck_title is None:
-            log("farm_truck: truck dialog did not open; skip truck")
-            return
+    if truck_title is None:
+        # Allow a slightly slower tab transition to finish.
+        title_deadline = time.time() + 1.5
+        while time.time() < title_deadline:
+            check_stop(ctx)
+            time.sleep(0.3)
+            screenshot = capture_device_screenshot(ctx)
+            truck_title = match_truck_title(screenshot)
+            if truck_title is not None:
+                break
+    if truck_title is None:
+        log("farm_truck: truck dialog did not open; skip truck")
+        return
     log(with_action_remark("farm_truck: truck tab ready", action))
 
     for iteration in range(max_iterations):
