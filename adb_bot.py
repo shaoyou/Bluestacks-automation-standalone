@@ -6636,16 +6636,96 @@ def process_farm_steal(ctx: RunContext, action: Dict[str, Any]) -> None:
         return False
 
     def wait_for_friend_list() -> Tuple[Image.Image, Optional[Dict[str, Any]]]:
-        screenshot = capture_device_screenshot(ctx)
         if dialog_wait > 0:
-            time.sleep(dialog_wait)
-            screenshot = capture_device_screenshot(ctx)
-        title_match = find_template(screenshot, "title.png", match_threshold=threshold)
-        if title_match is not None:
-            return screenshot, title_match
-        time.sleep(0.4)
+            time.sleep(min(dialog_wait, 0.8))
+        deadline = time.time() + max(3.0, dialog_wait + 2.5)
         screenshot = capture_device_screenshot(ctx)
-        return screenshot, find_template(screenshot, "title.png", match_threshold=threshold)
+        while True:
+            check_stop(ctx)
+            title_match = find_template(screenshot, "title.png", match_threshold=threshold)
+            if title_match is not None:
+                return screenshot, title_match
+            if time.time() >= deadline:
+                return screenshot, None
+            time.sleep(0.4)
+            screenshot = capture_device_screenshot(ctx)
+
+    def find_stealable_visit(image: Image.Image) -> Tuple[Optional[Dict[str, Any]], Optional[Dict[str, Any]]]:
+        """Find a green 可偷取 row that actually has a 拜访 button.
+
+        The current friend's row in a list opened from a friend farm can show
+        当前 instead of 拜访; skip such rows and keep scanning lower rows.
+        """
+        width, height = image.size
+        search_boxes: List[Tuple[int, int, int, int]] = [(0, 0, width, height)]
+        checked = 0
+        while search_boxes and checked < 8:
+            box = search_boxes.pop(0)
+            if box[3] - box[1] < 20:
+                continue
+            badge = find_template(
+                image,
+                "steal_badge.png",
+                match_threshold=badge_threshold,
+                min_color=badge_color_threshold,
+                box=box,
+            )
+            if badge is None:
+                continue
+            checked += 1
+            badge_scale = max(0.2, float(badge.get("width", 114.0)) / 114.0)
+            badge_center_y = float(badge.get("y", 0.0)) + float(badge.get("height", 0.0)) / 2.0
+            visit_center_y = badge_center_y - 48.0 * badge_scale
+            visit_box = (
+                width * 0.45,
+                visit_center_y - 80.0 * badge_scale,
+                width,
+                visit_center_y + 80.0 * badge_scale,
+            )
+            visit_button = find_template(
+                image,
+                "visit_button.png",
+                match_threshold=visit_threshold,
+                box=visit_box,
+            )
+            if visit_button is not None:
+                return badge, visit_button
+            log(f"farm_steal: skip steal badge without 拜访 button at y={int(round(badge_center_y))}")
+            badge_top = int(float(badge.get("y", 0.0)))
+            badge_bottom = int(float(badge.get("y", 0.0)) + float(badge.get("height", 0.0)))
+            if badge_top - 4 > box[1] + 10:
+                search_boxes.append((box[0], box[1], box[2], badge_top - 4))
+            if badge_bottom + 4 < box[3] - 10:
+                search_boxes.append((box[0], badge_bottom + 4, box[2], box[3]))
+        return None, None
+
+    def find_friend_magnifier(image: Image.Image) -> Optional[Dict[str, Any]]:
+        match = find_template(image, "friend_magnifier.png", match_threshold=0.86)
+        if match is not None:
+            return match
+        center = find_right_green_magnifier_center(image)
+        if center is None:
+            return None
+        return {
+            "x": float(center[0]) - 72.5,
+            "y": float(center[1]) - 72.5,
+            "width": 145.0,
+            "height": 145.0,
+            "similarity": 0.0,
+        }
+
+    def wait_for_friend_magnifier(timeout_sec: float = 3.0) -> Tuple[Image.Image, Optional[Dict[str, Any]]]:
+        deadline = time.time() + max(0.5, timeout_sec)
+        screenshot = capture_device_screenshot(ctx)
+        while True:
+            check_stop(ctx)
+            magnifier = find_friend_magnifier(screenshot)
+            if magnifier is not None:
+                return screenshot, magnifier
+            if time.time() >= deadline:
+                return screenshot, None
+            time.sleep(0.4)
+            screenshot = capture_device_screenshot(ctx)
 
     screenshot = capture_device_screenshot(ctx)
     title_match = find_template(screenshot, "title.png", match_threshold=threshold)
@@ -6691,107 +6771,80 @@ def process_farm_steal(ctx: RunContext, action: Dict[str, Any]) -> None:
                     tooltip_dismiss_count += 1
                     time.sleep(0.4)
                     continue
-        badge = find_template(
-            screenshot,
-            "steal_badge.png",
-            match_threshold=badge_threshold,
-            min_color=badge_color_threshold,
-        )
-        if badge is not None:
-            badge_scale = max(0.2, float(badge.get("width", 114.0)) / 114.0)
-            badge_center_y = float(badge.get("y", 0.0)) + float(badge.get("height", 0.0)) / 2.0
-            width, _height = screenshot.size
-            visit_center_y = badge_center_y - 48.0 * badge_scale
-            visit_box = (
-                width * 0.45,
-                visit_center_y - 80.0 * badge_scale,
-                width,
-                visit_center_y + 80.0 * badge_scale,
-            )
-            visit_button = find_template(
-                screenshot,
-                "visit_button.png",
-                match_threshold=visit_threshold,
-                box=visit_box,
-            )
-            if visit_button is None:
-                log("farm_steal: 可偷取 badge found but visit button missing; treat as no more")
-                badge = None
-            else:
-                click_match(visit_button, "farm_steal: click 拜访 for stealable friend")
-                visits += 1
-                scrolls = 0
-                if dialog_wait > 0:
-                    time.sleep(dialog_wait)
-                deadline = time.time() + teleport_timeout
-                friend_screenshot: Optional[Image.Image] = None
-                while time.time() < deadline:
-                    check_stop(ctx)
-                    candidate = capture_device_screenshot(ctx)
-                    marker = find_template(candidate, "return_city.png", match_threshold=0.86)
-                    if marker is None:
-                        marker = find_template(candidate, "steal_action.png", match_threshold=0.86)
-                    if marker is not None:
-                        friend_screenshot = candidate
-                        break
-                    time.sleep(0.4)
-                if friend_screenshot is None:
-                    log("farm_steal: friend farm did not load; ensure back to own farm")
-                    ensure_own_farm("好友农场传送超时")
-                    return
-                steal_action = find_template(friend_screenshot, "steal_action.png", match_threshold=0.85)
-                if steal_action is not None:
-                    click_match(steal_action, "farm_steal: click 一键偷取")
-                    if reward_wait > 0:
-                        time.sleep(reward_wait)
-                    reward_screenshot = capture_device_screenshot(ctx)
-                    reward_match = find_template(reward_screenshot, "reward_title.png", match_threshold=0.85)
-                    if reward_match is not None:
-                        click_reward_blank(ctx, action, reward_screenshot, "farm_steal")
-                        if reward_close_wait > 0:
-                            time.sleep(reward_close_wait)
-                    else:
-                        log("farm_steal: steal reward popup not detected")
-                else:
-                    log("farm_steal: 一键偷取 icon not found; continue")
-
-                friend_screenshot = capture_device_screenshot(ctx)
-                fertilize = find_template(friend_screenshot, "fertilize_action.png", match_threshold=0.85)
-                if fertilize is not None:
-                    click_match(fertilize, "farm_steal: click 一键施肥")
-                    if action_wait > 0:
-                        time.sleep(action_wait)
-                    fert_screenshot = capture_device_screenshot(ctx)
-                    fert_reward = find_template(fert_screenshot, "reward_title.png", match_threshold=0.85)
-                    if fert_reward is not None:
-                        click_reward_blank(ctx, action, fert_screenshot, "farm_steal")
-                        if reward_close_wait > 0:
-                            time.sleep(reward_close_wait)
-                else:
-                    log("farm_steal: 一键施肥 icon not found; continue")
-
-                friend_screenshot = capture_device_screenshot(ctx)
-                friend_magnifier = find_template(friend_screenshot, "friend_magnifier.png", match_threshold=0.88)
-                if friend_magnifier is not None:
-                    click_match(friend_magnifier, "farm_steal: click friend farm magnifier")
-                    screenshot, title_match = wait_for_friend_list()
-                    if title_match is None:
-                        log("farm_steal: friend list did not open from friend farm; ensure back to own farm")
-                        ensure_own_farm("好友列表未打开")
-                        return
-                    continue
-                return_city = find_return_city(friend_screenshot)
-                if return_city is not None:
-                    click_match(return_city, "farm_steal: click 回城")
-                    if return_wait > 0:
-                        time.sleep(min(return_wait, 1.5))
-                    ensure_own_farm("点击回城后")
-                    return
-                log("farm_steal: friend farm magnifier/return button missing; ensure back to own farm")
-                ensure_own_farm("好友农场返回按钮缺失")
+        badge, visit_button = find_stealable_visit(screenshot)
+        if visit_button is not None:
+            click_match(visit_button, "farm_steal: click 拜访 for stealable friend")
+            visits += 1
+            scrolls = 0
+            if dialog_wait > 0:
+                time.sleep(dialog_wait)
+            deadline = time.time() + teleport_timeout
+            friend_screenshot: Optional[Image.Image] = None
+            while time.time() < deadline:
+                check_stop(ctx)
+                candidate = capture_device_screenshot(ctx)
+                marker = find_template(candidate, "return_city.png", match_threshold=0.86)
+                if marker is None:
+                    marker = find_template(candidate, "steal_action.png", match_threshold=0.86)
+                if marker is not None:
+                    friend_screenshot = candidate
+                    break
+                time.sleep(0.4)
+            if friend_screenshot is None:
+                log("farm_steal: friend farm did not load; ensure back to own farm")
+                ensure_own_farm("好友农场传送超时")
                 return
-        if badge is not None:
-            continue
+            steal_action = find_template(friend_screenshot, "steal_action.png", match_threshold=0.85)
+            if steal_action is not None:
+                click_match(steal_action, "farm_steal: click 一键偷取")
+                if reward_wait > 0:
+                    time.sleep(reward_wait)
+                reward_screenshot = capture_device_screenshot(ctx)
+                reward_match = find_template(reward_screenshot, "reward_title.png", match_threshold=0.85)
+                if reward_match is not None:
+                    click_reward_blank(ctx, action, reward_screenshot, "farm_steal")
+                    if reward_close_wait > 0:
+                        time.sleep(reward_close_wait)
+                else:
+                    log("farm_steal: steal reward popup not detected")
+            else:
+                log("farm_steal: 一键偷取 icon not found; continue")
+
+            friend_screenshot = capture_device_screenshot(ctx)
+            fertilize = find_template(friend_screenshot, "fertilize_action.png", match_threshold=0.85)
+            if fertilize is not None:
+                click_match(fertilize, "farm_steal: click 一键施肥")
+                if action_wait > 0:
+                    time.sleep(action_wait)
+                fert_screenshot = capture_device_screenshot(ctx)
+                fert_reward = find_template(fert_screenshot, "reward_title.png", match_threshold=0.85)
+                if fert_reward is not None:
+                    click_reward_blank(ctx, action, fert_screenshot, "farm_steal")
+                    if reward_close_wait > 0:
+                        time.sleep(reward_close_wait)
+            else:
+                log("farm_steal: 一键施肥 icon not found; continue")
+
+            friend_screenshot, friend_magnifier = wait_for_friend_magnifier(3.0)
+            if friend_magnifier is not None:
+                click_match(friend_magnifier, "farm_steal: click friend farm magnifier to check more friends")
+                screenshot, title_match = wait_for_friend_list()
+                if title_match is None:
+                    log("farm_steal: friend list did not open from friend farm; ensure back to own farm")
+                    ensure_own_farm("好友列表未打开")
+                    return
+                continue
+            log("farm_steal: friend farm magnifier not found after waiting; no more friends to check")
+            return_city = find_return_city(friend_screenshot)
+            if return_city is not None:
+                click_match(return_city, "farm_steal: click 回城")
+                if return_wait > 0:
+                    time.sleep(min(return_wait, 1.5))
+                ensure_own_farm("点击回城后")
+                return
+            log("farm_steal: friend farm magnifier/return button missing; ensure back to own farm")
+            ensure_own_farm("好友农场返回按钮缺失")
+            return
 
         if scrolls < max_scrolls:
             width, height = screenshot.size
