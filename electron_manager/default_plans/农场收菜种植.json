@@ -53,6 +53,11 @@
       "icon_dir": "farm/seeds"
     },
     {
+      "name": "SEED_COUNT",
+      "value": "8",
+      "note": "每次种植选择的种子数量（点击 + 按钮次数），默认 8；库存/农田不足时游戏内会自动封顶"
+    },
+    {
       "name": "ORDER_TRIGGERS",
       "value": "启动时执行,种植完成后,红色感叹号,每5分钟",
       "options": [
@@ -489,7 +494,7 @@
               "dialog_threshold": 0.78,
               "match_profile": "balanced",
               "template_is_device_pixels": true,
-              "plus_clicks": 5,
+              "plus_clicks": "${SEED_COUNT}",
               "plus_interval_sec": 0.12,
               "after_use_wait": 1.5,
               "reset_wait": 0.4,

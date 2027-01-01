@@ -6518,7 +6518,7 @@ def execute_plant_seeds(ctx: RunContext, action: Dict[str, Any]) -> None:
     reset_threshold = float(action.get("reset_threshold", 0.8))
     reset_timeout = float(action.get("reset_timeout_sec", 0.8))
     reset_interval = float(action.get("reset_interval_sec", 0.3))
-    plus_clicks = max(1, int(action.get("plus_clicks", 5)))
+    plus_clicks = max(1, int(action.get("plus_clicks", 8)))
     plus_interval = max(0.0, float(action.get("plus_interval_sec", 0.12)))
     after_use_wait = max(0.0, float(action.get("after_use_wait", 1.5)))
     reset_wait = max(0.0, float(action.get("reset_wait", 0.4)))
